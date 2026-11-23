@@ -9,11 +9,8 @@ import com.lims.common.security.JwtTokenProvider;
 import com.lims.common.security.SecurityUtils;
 import lombok.extern.slf4j.Slf4j;
 import net.sf.jsqlparser.expression.Expression;
-import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
-import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
-import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.schema.Table;
 import net.sf.jsqlparser.statement.Statement;
 import net.sf.jsqlparser.statement.select.PlainSelect;
@@ -56,6 +53,8 @@ public class DataPermissionInterceptor implements InnerInterceptor {
 
     private static final String ROLE_ADMIN = "ADMIN";
     private static final String ROLE_MANAGER = "MANAGER";
+    private static final String ROLE_ENGINEER = "ENGINEER";
+    private static final String ROLE_TECHNICIAN = "TECHNICIAN";
     private static final Set<String> KNOWN_CONTROLLED_TABLES =
             Set.of("request", "analysis_task", "report", "sample");
     private static final Pattern CONTROLLED_TABLE_REFERENCE = Pattern.compile(
@@ -97,35 +96,55 @@ public class DataPermissionInterceptor implements InnerInterceptor {
         if (principal.hasRole(ROLE_ADMIN) || principal.hasRole(ROLE_MANAGER)) return;
 
         String originalSql = boundSql.getSql();
+        String newSql;
+        try {
+            newSql = rewrite(originalSql, principal);
+        } catch (BusinessException e) {
+            throw e;
+        }
+        if (newSql != null && !newSql.equals(originalSql)) {
+            PluginUtils.mpBoundSql(boundSql).sql(newSql);
+            if (log.isDebugEnabled()) {
+                log.debug("Data permission injected. user={}, sql={}", principal.userId(), newSql);
+            }
+        }
+    }
+
+    /**
+     * Applies the row-level policy to a single SELECT statement and returns the
+     * rewritten SQL. Extracted from {@link #beforeQuery} so the policy itself is
+     * unit-testable without a MyBatis executor.
+     *
+     * @return rewritten SQL, or {@code null} when the statement needs no change
+     * @throws BusinessException when a controlled table is referenced but the
+     *                           statement shape cannot be proven safe (fail closed)
+     */
+    String rewrite(String originalSql, JwtTokenProvider.AuthPrincipal principal) {
         try {
             Statement stmt = CCJSqlParserUtil.parse(originalSql);
-            if (!(stmt instanceof Select)) return;
+            if (!(stmt instanceof Select)) return null;
             // jsqlparser 4.9: PlainSelect 实现了 Select 接口；复杂查询（SetOperationList 等）
             // 必须先确认不涉及受控表，不能静默放行。
             if (!(stmt instanceof PlainSelect ps)) {
                 if (containsControlledTableReference(originalSql)) {
                     failClosed("unsupported select shape");
                 }
-                return;
+                return null;
             }
             if (!(ps.getFromItem() instanceof Table table)) {
                 if (containsControlledTableReference(originalSql)) {
                     failClosed("unsupported FROM item");
                 }
-                return;
+                return null;
             }
             String tableName = stripQuotes(table.getName()).toLowerCase();
 
             Expression injected = buildPermissionPredicate(tableName, principal);
-            if (injected == null) return;
+            if (injected == null) return null;
 
             Expression where = ps.getWhere();
             ps.setWhere(where == null ? injected : new AndExpression(where, injected));
-            String newSql = ps.toString();
-            PluginUtils.mpBoundSql(boundSql).sql(newSql);
-            if (log.isDebugEnabled()) {
-                log.debug("Data permission injected. table={}, user={}", tableName, principal.userId());
-            }
+            return ps.toString();
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
@@ -137,42 +156,85 @@ public class DataPermissionInterceptor implements InnerInterceptor {
                 if (injected != null) {
                     String newSql = injectWhere(originalSql, injected, outerTable);
                     if (newSql != null) {
-                        PluginUtils.mpBoundSql(boundSql).sql(newSql);
                         log.info("[DataPermission] Regex fallback injected permission predicate. table={}, user={}",
                                 outerTable, principal.userId());
-                        return;
+                        return newSql;
                     }
                 }
             }
             if (containsControlledTableReference(originalSql)) {
                 failClosed("unable to parse controlled-table query", e);
             }
+            return null;
         }
     }
 
+    /**
+     * Role-aware visibility predicate.
+     * <p>
+     * Issue: injecting only {@code requester_id = currentUser} made an engineer
+     * unable to open a request assigned to them (DATA_NOT_FOUND), which breaks
+     * the sampling/reporting flow outside the dev profile (the interceptor is
+     * disabled there, so tests never caught it). The policy below keeps the
+     * "least privilege" rule while letting each role see what its own workflow
+     * step requires:
+     * <ul>
+     *   <li>request: own, or (engineer) assigned task, or (technician) the
+     *       sample queue (ASSIGNED/SAMPLING)</li>
+     *   <li>analysis_task: assigned to me, or on a request I raised</li>
+     *   <li>report: authored by me, on my request, or on a request I work on</li>
+     *   <li>sample: received/held by me, on my request, or on a request I work on</li>
+     * </ul>
+     * MANAGER / ADMIN never reach this method.
+     */
     private Expression buildPermissionPredicate(String table, JwtTokenProvider.AuthPrincipal p) {
         String userId = p.userId();
         if (userId == null) return null;
+        String uid = literal(userId);
+        boolean engineer = p.hasRole(ROLE_ENGINEER);
+        boolean technician = p.hasRole(ROLE_TECHNICIAN);
+
+        String assignedRequests = "SELECT request_id FROM analysis_task WHERE assignee_id = " + uid
+                + " AND deleted_at IS NULL";
+        String ownRequests = "SELECT id FROM request WHERE requester_id = " + uid
+                + " AND deleted_at IS NULL";
 
         switch (table) {
             case "request":
-                return eq("requester_id", userId);
+                if (engineer) {
+                    return cond("(requester_id = " + uid + " OR id IN (" + assignedRequests + "))");
+                }
+                if (technician) {
+                    return cond("(requester_id = " + uid + " OR status IN ('ASSIGNED', 'SAMPLING'))");
+                }
+                return cond("requester_id = " + uid);
             case "analysis_task":
-                return eq("assignee_id", userId);
+                return cond("(assignee_id = " + uid + " OR request_id IN (" + ownRequests + "))");
             case "report":
-                return eq("author_id", userId);
+                return cond("(author_id = " + uid
+                        + " OR request_id IN (" + ownRequests + ")"
+                        + " OR request_id IN (" + assignedRequests + "))");
             case "sample":
-                return eq("received_by", userId);
+                return cond("(received_by = " + uid
+                        + " OR custodian_id = " + uid
+                        + " OR request_id IN (" + ownRequests + ")"
+                        + " OR request_id IN (" + assignedRequests + "))");
             default:
                 return null;
         }
     }
 
-    private static EqualsTo eq(String column, String value) {
-        EqualsTo eq = new EqualsTo();
-        eq.setLeftExpression(new Column(column));
-        eq.setRightExpression(new StringValue(value));
-        return eq;
+    /** SQL string literal — single quotes doubled, no other escaping needed for id columns. */
+    private static String literal(String value) {
+        return "'" + value.replace("'", "''") + "'";
+    }
+
+    private static Expression cond(String sql) {
+        try {
+            return CCJSqlParserUtil.parseCondExpression(sql);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to build data-permission predicate: " + sql, e);
+        }
     }
 
     private static String stripQuotes(String s) {
