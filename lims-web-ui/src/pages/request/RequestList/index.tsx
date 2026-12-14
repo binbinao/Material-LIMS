@@ -31,16 +31,16 @@ const RequestList: React.FC = () => {
 
   const columns: ProColumns<any>[] = [
     {
-      title: 'Request No',
+      title: intl.formatMessage({ id: 'request.list.requestNo' }),
       dataIndex: 'requestNo',
       width: 150,
       render: (_, record) => <a onClick={() => history.push(`/request/${record.id}`)}>{record.requestNo}</a>,
     },
-    { title: 'Brand', dataIndex: 'brandId', width: 100, search: false },
-    { title: 'Part Number', dataIndex: 'partNumber', width: 130, ellipsis: true },
-    { title: 'Part Name', dataIndex: 'partName', width: 180, ellipsis: true, search: false },
+    { title: intl.formatMessage({ id: 'request.list.brand' }), dataIndex: 'brandId', width: 100, search: false },
+    { title: intl.formatMessage({ id: 'request.list.partNumber' }), dataIndex: 'partNumber', width: 130, ellipsis: true },
+    { title: intl.formatMessage({ id: 'request.list.partName' }), dataIndex: 'partName', width: 180, ellipsis: true, search: false },
     {
-      title: 'Priority',
+      title: intl.formatMessage({ id: 'request.list.priority' }),
       dataIndex: 'priority',
       width: 90,
       valueType: 'select',
@@ -53,7 +53,7 @@ const RequestList: React.FC = () => {
       render: (_, record) => <Tag color={priorityColorMap[record.priority]}>{record.priority}</Tag>,
     },
     {
-      title: 'Status',
+      title: intl.formatMessage({ id: 'request.list.status' }),
       dataIndex: 'status',
       width: 110,
       valueType: 'select',
@@ -69,9 +69,9 @@ const RequestList: React.FC = () => {
       },
       render: (_, record) => <Tag color={statusColorMap[record.status]}>{record.status}</Tag>,
     },
-    { title: 'Due Date', dataIndex: 'dueDate', width: 110, valueType: 'date', search: false },
-    { title: 'Total Cost', dataIndex: 'totalCost', width: 100, valueType: 'money', search: false },
-    { title: 'Created', dataIndex: 'createdAt', width: 150, valueType: 'dateTime', search: false, sorter: true },
+    { title: intl.formatMessage({ id: 'request.list.dueDate' }), dataIndex: 'dueDate', width: 110, valueType: 'date', search: false },
+    { title: intl.formatMessage({ id: 'request.list.totalCost' }), dataIndex: 'totalCost', width: 100, valueType: 'money', search: false },
+    { title: intl.formatMessage({ id: 'request.list.created' }), dataIndex: 'createdAt', width: 150, valueType: 'dateTime', search: false, sorter: true },
   ];
 
   return (

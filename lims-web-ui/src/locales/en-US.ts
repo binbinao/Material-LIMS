@@ -52,6 +52,11 @@ export default {
   'common.detail': 'Detail',
   'common.export': 'Export',
 
+  // User menu
+  'userMenu.logout': 'Logout',
+  'userMenu.guest': 'Guest',
+  'userMenu.unknown': 'Unknown',
+
   // Equipment
   'equipment.name': 'Name',
   'equipment.model': 'Model',
@@ -127,6 +132,15 @@ export default {
   'dashboard.costBreakdown': 'Cost Breakdown',
 
   // Request
+  'request.list.requestNo': 'Request No',
+  'request.list.brand': 'Brand',
+  'request.list.partNumber': 'Part Number',
+  'request.list.partName': 'Part Name',
+  'request.list.priority': 'Priority',
+  'request.list.status': 'Status',
+  'request.list.dueDate': 'Due Date',
+  'request.list.totalCost': 'Total Cost',
+  'request.list.created': 'Created',
   'request.create.basicInfo': 'Basic Information',
   'request.create.partSupplier': 'Part & Supplier',
   'request.create.requestDetails': 'Request Details',
