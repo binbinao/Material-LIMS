@@ -1,8 +1,8 @@
 // Umi runtime configuration
-import { App as AntApp } from 'antd';
 import { SelectLang } from '@umijs/max';
 import React from 'react';
 import UserMenu from './components/UserMenu';
+import { AppThemeProvider } from './theme/AppThemeProvider';
 
 /**
  * Layout plugin runtime configuration.
@@ -21,11 +21,13 @@ export const layout = ({ initialState }: { initialState: any }) => ({
 });
 
 /**
- * Wrap the whole app in <AntApp> so that App.useApp() inside any page
- * returns the real { message, modal, notification } APIs.
+ * Wrap the whole app in the shared theme provider: ConfigProvider injects the
+ * global Design Tokens, and AntApp makes App.useApp() return the real
+ * { message, modal, notification } APIs. The same provider is used by the
+ * component-test render helper so tests run in the identical theme.
  */
 export function rootContainer(container: React.ReactNode) {
-  return React.createElement(AntApp, { style: { height: '100%' } }, container);
+  return <AppThemeProvider>{container}</AppThemeProvider>;
 }
 
 export const request = {
