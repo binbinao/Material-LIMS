@@ -48,7 +48,8 @@ class ReportServiceSharePointTest {
         storage = mock(FileStorageService.class);
         publicationService = mock(PublicationService.class);
 
-        svc = new ReportService(reportMapper, null, requestMapper, tpl, conv, storage, publicationService);
+        svc = new ReportService(reportMapper, null, requestMapper, tpl, conv, storage,
+            publicationService, mock(com.lims.service.security.ScopedQueryService.class));
         ReflectionTestUtils.setField(svc, "demoEnabled", true);
     }
 

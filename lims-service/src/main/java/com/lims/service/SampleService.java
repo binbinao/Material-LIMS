@@ -6,6 +6,8 @@ import com.lims.common.exception.ErrorCode;
 import com.lims.common.security.SecurityUtils;
 import com.lims.dao.mapper.SampleMapper;
 import com.lims.model.entity.Sample;
+import com.lims.service.security.DataPermissionScope;
+import com.lims.service.security.ScopedQueryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,7 @@ import java.util.List;
 public class SampleService {
 
     private final SampleMapper sampleMapper;
+    private final ScopedQueryService scopedQueries;
 
     @Transactional(rollbackFor = Exception.class)
     public Sample receive(Sample sample) {
@@ -38,13 +41,21 @@ public class SampleService {
     }
 
     public Sample getById(String id) {
-        Sample sample = sampleMapper.selectById(id);
+        return getById(DataPermissionScope.current(), id);
+    }
+
+    public Sample getById(DataPermissionScope scope, String id) {
+        Sample sample = scopedQueries.selectById(scope, Sample.class, id);
         if (sample == null) throw new BusinessException(ErrorCode.DATA_NOT_FOUND);
         return sample;
     }
 
     public List<Sample> getByRequestId(String requestId) {
-        return sampleMapper.selectList(
+        return getByRequestId(DataPermissionScope.current(), requestId);
+    }
+
+    public List<Sample> getByRequestId(DataPermissionScope scope, String requestId) {
+        return scopedQueries.selectList(scope, Sample.class,
                 new LambdaQueryWrapper<Sample>()
                         .eq(Sample::getRequestId, requestId)
                         .orderByAsc(Sample::getReceivedAt));

@@ -39,6 +39,7 @@ class ReportServiceRevisionsByRequestTest {
         int bodyEnd = Math.min(src.length(), idx + 1200);
         String body = src.substring(idx, bodyEnd);
         boolean loadsById = body.contains("reportMapper.selectById(reportId)")
+                || body.contains("getById(scope, reportId)")
                 || (body.contains("selectById") && body.contains("getRequestId"));
         boolean queriesByRequestId = body.contains("getRequestId")
                 && body.contains("eq(Report::getRequestId");

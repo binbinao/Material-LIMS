@@ -7,6 +7,8 @@ import com.lims.common.security.JwtTokenProvider;
 import com.lims.common.security.SecurityUtils;
 import com.lims.dao.mapper.AnalysisTaskMapper;
 import com.lims.model.entity.AnalysisTask;
+import com.lims.service.security.DataPermissionScope;
+import com.lims.service.security.ScopedQueryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,7 @@ import java.util.List;
 public class AnalysisTaskService {
 
     private final AnalysisTaskMapper analysisTaskMapper;
+    private final ScopedQueryService scopedQueries;
 
     /**
      * 更新分析任务状态，包含权限校验、状态转换和自动推进逻辑。
@@ -94,7 +97,11 @@ public class AnalysisTaskService {
      * 获取委托的所有分析任务
      */
     public List<AnalysisTask> getAnalysisTasks(String requestId) {
-        return analysisTaskMapper.selectList(
+        return getAnalysisTasks(DataPermissionScope.current(), requestId);
+    }
+
+    public List<AnalysisTask> getAnalysisTasks(DataPermissionScope scope, String requestId) {
+        return scopedQueries.selectList(scope, AnalysisTask.class,
                 new LambdaQueryWrapper<AnalysisTask>()
                         .eq(AnalysisTask::getRequestId, requestId)
                         .orderByAsc(AnalysisTask::getSortOrder));
