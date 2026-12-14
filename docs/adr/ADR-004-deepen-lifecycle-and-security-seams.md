@@ -15,6 +15,36 @@ Deepen existing seams in place rather than introducing new top-level modules:
 
 HTTP contracts and database schema are fixed constraints across all of the above. The interface is the test surface: source-text assertions are replaced by behavioral tests through the deepened interfaces; an in-memory adapter is introduced only where a real second adapter exists (Data permission), not for the workflow adapter.
 
+### Dev identity contract (client/server alignment)
+
+The frontend `src/services/transport/devIdentity.ts` mirrors the server-side
+`DevAuthFilter` contract. Both sides agree on:
+
+| Field | Value |
+|-------|-------|
+| Header | `X-Dev-User` (CORS-allowed in `WebConfig`) |
+| Client storage key | `dev_user` (dev only) |
+| Default client alias | `requester` → `user-requester-001` / `REQUESTER` |
+| `admin` | `user-admin-001` / `ADMIN` |
+| `manager` | `user-manager-001` / `MANAGER` |
+| `engineer` | `user-engineer-001` / `ENGINEER` |
+| `tech` | `user-tech-001` / `TECHNICIAN` |
+| Unknown alias (server fallback) | `dev-user-0001` with `ADMIN,MANAGER,ENGINEER,REQUESTER,TECHNICIAN` (not a seeded DB row) |
+
+The client gate is `NODE_ENV !== 'production'`; the server gate is
+`@Profile("dev")` on the filter and a dev-only `FilterChain`. Production
+therefore never sends the header even if a stale `dev_user` marker survives,
+and the server would not consume it. One client module (part of the shared
+transport seam) owns `devHeaders`/`currentDevUser`/`clearDevIdentity`; the
+request interceptor, `/auth/me` bootstrap, login and all logout paths call it.
+No cross-stack npm package is introduced for this dev-only detail.
+
+The same transport seam owns R<T> envelope unwrapping and 401/403
+classification (`unwrapEnvelope`, `normalizeAuthError`, `apiRequest`).
+`app.tsx` keeps only the UI consequence Umi requires (redirect on an
+unauthorized result); it no longer suppresses the global handler with
+`skipErrorHandler`, and login no longer re-checks `res.code`.
+
 ## Consequences
 - A single new ADR records all three reopens so later reviews do not re-litigate them.
 - Reviewers must read this ADR together with ADR-001/002/003; the older ADRs' stated mitigations are no longer authoritative where they conflict.

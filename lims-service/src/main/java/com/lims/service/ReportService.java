@@ -12,14 +12,12 @@ import com.lims.model.entity.Report;
 import com.lims.model.entity.Request;
 import com.lims.model.enums.ReportStatus;
 import com.lims.model.enums.RequestStatus;
+import com.lims.service.publication.PublicationService;
 import com.lims.service.report.ReportTemplateService;
 import com.lims.service.report.SampleReportBuilder;
 import com.lims.service.report.WordToPdfConverter;
 import com.lims.service.security.DataPermissionScope;
 import com.lims.service.security.ScopedQueryService;
-import com.lims.service.sharepoint.SharePointClient;
-import com.lims.service.sharepoint.SharePointException;
-import com.lims.service.sharepoint.SharePointPathResolver;
 import com.lims.service.storage.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -47,8 +46,7 @@ public class ReportService {
     private final ReportTemplateService reportTemplateService;
     private final WordToPdfConverter wordToPdfConverter;
     private final FileStorageService fileStorageService;
-    private final SharePointClient sharePointClient;
-    private final SharePointPathResolver sharePointPathResolver;
+    private final PublicationService publicationService;
     private final ScopedQueryService scopedQueries;
 
     @org.springframework.beans.factory.annotation.Value("${lims.demo.enabled:false}")
@@ -130,17 +128,8 @@ public class ReportService {
             String docxUrl = fileStorageService.upload(docx, "reports/" + requestId);
             report.setFileUrl(docxUrl);
 
-            // SharePoint upload: optional, failures must not roll back the local record.
-            try {
-                if (sharePointClient.isEnabled()) {
-                    var spPath = sharePointPathResolver.resolve(parent, report);
-                    var spResult = sharePointClient.uploadDocx(docx.toString(), spPath);
-                    report.setSharepointFileId(spResult.fileId());
-                    report.setSharepointEditUrl(spResult.editUrl());
-                }
-            } catch (SharePointException e) {
-                log.warn("SharePoint upload failed (local report kept): {}", e.getMessage());
-            }
+            // Publication decides adapter, path and best-effort failure handling.
+            publicationService.publishIfEnabled(report, parent, docx);
 
             Path pdf = wordToPdfConverter.convert(docx);
             if (pdf != null) {
@@ -278,19 +267,8 @@ public class ReportService {
             String docxUrl = fileStorageService.upload(docx, "reports/" + report.getRequestId());
             report.setFileUrl(docxUrl);
 
-            try {
-                if (sharePointClient.isEnabled()) {
-                    Request parentForPath = requestMapper.selectById(report.getRequestId());
-                    if (parentForPath != null) {
-                        var spPath = sharePointPathResolver.resolve(parentForPath, report);
-                        var spResult = sharePointClient.uploadDocx(docx.toString(), spPath);
-                        report.setSharepointFileId(spResult.fileId());
-                        report.setSharepointEditUrl(spResult.editUrl());
-                    }
-                }
-            } catch (SharePointException e) {
-                log.warn("SharePoint upload on revise failed (local report kept): {}", e.getMessage());
-            }
+            Request parentForPath = requestMapper.selectById(report.getRequestId());
+            publicationService.publishIfEnabled(report, parentForPath, docx);
 
             Path pdf = wordToPdfConverter.convert(docx);
             if (pdf != null) {
@@ -306,16 +284,13 @@ public class ReportService {
     }
 
     /**
-     * Get M365 online edit URL. Returns null when SharePoint integration is not active
-     * (NoOpSharePointClient) or the report has no SharePoint metadata yet.
+     * Get M365 online edit URL from the Publication capability result.
+     * Returns null when publication is not available for this Report.
      */
     public String getEditUrl(String reportId) {
         Report report = reportMapper.selectById(reportId);
         if (report == null) throw new BusinessException(ErrorCode.DATA_NOT_FOUND);
-        if (!sharePointClient.isEnabled() || report.getSharepointFileId() == null) {
-            return null;
-        }
-        return sharePointClient.composeEditUrl(report.getSharepointFileId());
+        return publicationService.capability(report).editUrl();
     }
 
     /**
@@ -356,14 +331,14 @@ public class ReportService {
     public void syncFromSharePoint(String reportId) {
         Report report = reportMapper.selectById(reportId);
         if (report == null) throw new BusinessException(ErrorCode.DATA_NOT_FOUND);
-        if (report.getSharepointFileId() == null) {
-            log.warn("Sync requested for reportId={} but no sharepointFileId — no-op", reportId);
+        Optional<byte[]> content = publicationService.downloadIfEnabled(report);
+        if (content.isEmpty()) {
+            log.warn("Sync requested for reportId={} but publication has no content — no-op", reportId);
             return;
         }
         try {
-            byte[] body = sharePointClient.downloadDocx(report.getSharepointFileId());
             Path tmp = Files.createTempFile("lims-sharepoint-sync-" + reportId, ".docx");
-            Files.write(tmp, body);
+            Files.write(tmp, content.get());
             String newUrl = fileStorageService.upload(tmp, "reports/" + report.getRequestId());
             report.setFileUrl(newUrl);
             Path pdf = wordToPdfConverter.convert(tmp);
@@ -373,8 +348,8 @@ public class ReportService {
             reportMapper.updateById(report);
             log.info("Synced SharePoint content into local report: reportId={}, fileId={}",
                 reportId, report.getSharepointFileId());
-        } catch (SharePointException | java.io.IOException e) {
-            log.warn("SharePoint sync failed (file_url unchanged): {}", e.getMessage());
+        } catch (java.io.IOException e) {
+            log.warn("Publication sync failed (file_url unchanged): {}", e.getMessage());
         }
     }
 

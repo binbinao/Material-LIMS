@@ -3,6 +3,12 @@ import { SelectLang } from '@umijs/max';
 import React from 'react';
 import UserMenu from './components/UserMenu';
 import { AppThemeProvider } from './theme/AppThemeProvider';
+import {
+  devHeaders,
+  devRequestInterceptor,
+  normalizeAuthError,
+  unwrapEnvelope,
+} from './services/transport';
 
 /**
  * Layout plugin runtime configuration.
@@ -37,46 +43,28 @@ export const request = {
       // Disable default error throwing - we handle errors in components
     },
     errorHandler(error: any) {
-      // Issue #13: on 401, the JWT has expired or is otherwise invalid.
-      // Redirect to /login so the user can re-authenticate instead of
-      // being stuck on a page that silently fails every API call.
-      if (error?.response?.status === 401) {
+      // Ticket #115: 401/403 classification lives in the transport seam;
+      // app.tsx only wires the UI consequence Umi requires here. The
+      // seam uses the same classifier for apiRequest and for envelopes.
+      const problem = normalizeAuthError(error);
+      if (problem.kind === 'unauthorized') {
+        // The JWT expired or is missing — re-authenticate instead of
+        // leaving the user on a page whose every API call silently fails.
         if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
           window.location.href = '/login';
         }
         return;
       }
-      if (error?.response?.status === 403) {
-        console.warn('Auth forbidden:', error?.response?.status);
+      if (problem.kind === 'forbidden') {
+        console.warn('Auth forbidden:', problem.status);
         return;
       }
-      console.warn('Request error:', error?.message || 'Unknown error');
+      console.warn('Request error:', problem.message);
     },
   },
-  requestInterceptors: [
-    (config: any) => {
-      // Dev-only: DevAuthFilter reads the X-Dev-User header to synthesize
-      // a principal without a real JWT. The username is stored in
-      // localStorage by the Login page's "Dev Quick Login" form so it
-      // survives page reloads.
-      //
-      // The default of 'requester' (mapped by DevAuthFilter to
-      // user-requester-001) means a freshly opened dev tab has a
-      // valid DB identity even before the user clicks "Dev Login".
-      // Without this default, DevAuthFilter falls back to its
-      // DEV_USER_ID sentinel 'dev-user-0001' which is NOT in the
-      // database — every user-scoped query then returns zero/empty
-      // rows even when the DB has plenty of seeded data.
-      const headers = { ...(config?.headers || {}) };
-      if (!headers['X-Dev-User'] && !headers['x-dev-user']) {
-        const devUser = typeof window !== 'undefined'
-          ? (window.localStorage?.getItem('dev_user') || 'requester')
-          : 'requester';
-        headers['X-Dev-User'] = devUser;
-      }
-      return { ...config, headers, skipErrorHandler: true };
-    },
-  ],
+  // One interceptor from the shared seam: the dev header is profile-gated
+  // and error handling is no longer suppressed with skipErrorHandler.
+  requestInterceptors: [devRequestInterceptor],
   responseInterceptors: [],
 };
 
@@ -84,28 +72,19 @@ export async function getInitialState(): Promise<{
   currentUser?: API.CurrentUser;
 }> {
   try {
-    // Default to 'requester' (mapped by DevAuthFilter to
-    // user-requester-001) when localStorage is empty — see the
-    // matching comment in requestInterceptors above for the
-    // motivation. The same sentinel is used by the interceptor
-    // chain, so /auth/me and subsequent /api calls stay consistent.
-    const devUser = typeof window !== 'undefined'
-      ? (window.localStorage?.getItem('dev_user') || 'requester')
-      : 'requester';
-    const headers: Record<string, string> = {
-      Accept: 'application/json',
-      'X-Dev-User': devUser,
-    };
+    // Same identity module as every other request: in production the
+    // dev header is absent regardless of a stale localStorage marker.
+    const headers = devHeaders({ Accept: 'application/json' });
     const res = await fetch('/api/v1/auth/me', { headers, credentials: 'include' });
-    // Issue #13: a 401 means the JWT is missing/expired. Treat that as
-    // "not logged in" rather than as a successful response with a
-    // possibly-malformed payload. Returning {} here leaves currentUser
-    // undefined, so the access plugin marks the user as anonymous.
+    // A 401 means the JWT is missing/expired. Treat that as "not logged
+    // in" rather than as a successful response with a malformed payload;
+    // returning {} leaves currentUser undefined for the access plugin.
     if (res.status === 401) {
       return {};
     }
-    const json = await res.json();
-    return { currentUser: json?.data };
+    // R<T> unwrapping is owned by the transport seam, not this page.
+    const currentUser = unwrapEnvelope<API.CurrentUser>(await res.json());
+    return { currentUser };
   } catch {
     return {};
   }

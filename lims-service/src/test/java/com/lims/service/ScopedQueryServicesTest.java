@@ -16,8 +16,6 @@ import com.lims.service.report.ReportTemplateService;
 import com.lims.service.security.DataPermissionScope;
 import com.lims.service.security.InMemoryScopedQueryService;
 import com.lims.service.security.ScopedRowSource;
-import com.lims.service.sharepoint.SharePointClient;
-import com.lims.service.sharepoint.SharePointPathResolver;
 import com.lims.service.storage.FileStorageService;
 import com.lims.service.report.WordToPdfConverter;
 import com.lims.workflow.WorkflowService;
@@ -110,8 +108,8 @@ class ScopedQueryServicesTest {
         ReportService service = new ReportService(
                 mock(ReportMapper.class), mock(AnalysisTaskMapper.class), mock(RequestMapper.class),
                 mock(ReportTemplateService.class), mock(WordToPdfConverter.class),
-                mock(FileStorageService.class), mock(SharePointClient.class),
-                mock(SharePointPathResolver.class),
+                mock(FileStorageService.class),
+                mock(com.lims.service.publication.PublicationService.class),
                 new InMemoryScopedQueryService(rows(Map.of(Report.class, List.of(own, other)))));
 
         assertThat(service.list(REQUESTER, 1, 10, null, null).getRecords())
