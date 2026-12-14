@@ -110,7 +110,8 @@ class ScopedQueryServicesTest {
                 mock(ReportTemplateService.class), mock(WordToPdfConverter.class),
                 mock(FileStorageService.class),
                 mock(com.lims.service.publication.PublicationService.class),
-                new InMemoryScopedQueryService(rows(Map.of(Report.class, List.of(own, other)))));
+                new InMemoryScopedQueryService(rows(Map.of(Report.class, List.of(own, other)))),
+                mock(com.lims.service.report.SignedTransitionService.class));
 
         assertThat(service.list(REQUESTER, 1, 10, null, null).getRecords())
                 .extracting(Report::getId).containsExactly("rpt-1");

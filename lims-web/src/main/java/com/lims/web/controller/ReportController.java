@@ -126,7 +126,7 @@ public class ReportController {
     @PostMapping("/{id}/approve")
     @Operation(summary = "Approve report")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
-    @AuditLog(module = "REPORT", action = "APPROVE")
+    // Evidence is written by the Report signed transition, not the generic aspect.
     public R<Void> approve(@PathVariable String id) {
         reportService.approveReport(id, SecurityUtils.getCurrentUserId());
         return R.ok();
