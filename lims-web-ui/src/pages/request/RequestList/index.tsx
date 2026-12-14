@@ -5,17 +5,11 @@ import { PlusOutlined } from '@ant-design/icons';
 import { useRef } from 'react';
 import { history, useIntl } from '@umijs/max';
 import { getRequests } from '@/services/requestService';
-
-const statusColorMap: Record<string, string> = {
-  DRAFT: 'default',
-  SUBMITTED: 'processing',
-  ASSIGNED: 'processing',
-  SAMPLING: 'warning',
-  REPORTING: 'warning',
-  APPROVING: 'warning',
-  COMPLETED: 'success',
-  REJECTED: 'error',
-};
+import {
+  formatStatusLabel,
+  getRequestStatusDefinition,
+  requestStatusCodes,
+} from '@/theme/status';
 
 const priorityColorMap: Record<string, string> = {
   LOW: 'default',
@@ -57,17 +51,19 @@ const RequestList: React.FC = () => {
       dataIndex: 'status',
       width: 110,
       valueType: 'select',
-      valueEnum: {
-        DRAFT: { text: 'Draft' },
-        SUBMITTED: { text: 'Submitted' },
-        ASSIGNED: { text: 'Assigned' },
-        SAMPLING: { text: 'Sampling' },
-        REPORTING: { text: 'Reporting' },
-        APPROVING: { text: 'Approving' },
-        COMPLETED: { text: 'Completed', status: 'Success' },
-        REJECTED: { text: 'Rejected', status: 'Error' },
+      valueEnum: Object.fromEntries(
+        requestStatusCodes.map((code) => {
+          const definition = getRequestStatusDefinition(code);
+          return [
+            code,
+            { text: formatStatusLabel(intl, definition), status: definition.tagSemantic },
+          ];
+        }),
+      ),
+      render: (_, record) => {
+        const definition = getRequestStatusDefinition(record.status);
+        return <Tag color={definition.color}>{formatStatusLabel(intl, definition)}</Tag>;
       },
-      render: (_, record) => <Tag color={statusColorMap[record.status]}>{record.status}</Tag>,
     },
     { title: 'Due Date', dataIndex: 'dueDate', width: 110, valueType: 'date', search: false },
     { title: 'Total Cost', dataIndex: 'totalCost', width: 100, valueType: 'money', search: false },

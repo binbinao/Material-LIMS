@@ -21,4 +21,19 @@ describe('RequestList buttons', () => {
     await user.click(screen.getByRole('button', { name: /Create/i }));
     expect(mockHistory.push).toHaveBeenCalledWith('/request/create');
   });
+
+  it('shows localized request status instead of the raw enum', async () => {
+    (getRequests as jest.Mock).mockResolvedValue({
+      code: 200,
+      data: {
+        records: [{ id: 'req-002', requestNo: 'REQ-2026-0002', status: 'SAMPLING' }],
+        total: 1,
+      },
+    });
+
+    renderWithProviders(<RequestList />);
+
+    await waitFor(() => expect(screen.getAllByText('Sampling').length).toBeGreaterThan(0));
+    expect(screen.queryByText('SAMPLING')).not.toBeInTheDocument();
+  });
 });

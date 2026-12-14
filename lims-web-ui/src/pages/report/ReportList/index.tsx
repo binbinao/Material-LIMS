@@ -4,13 +4,11 @@ import { Tag, Button, App } from 'antd';
 import { useRef } from 'react';
 import { history, useIntl } from '@umijs/max';
 import { getReports } from '@/services/requestService';
-
-const reportStatusMap: Record<string, { color: string; text: string }> = {
-  DRAFT: { color: 'default', text: 'Draft' },
-  IN_REVIEW: { color: 'processing', text: 'In Review' },
-  APPROVED: { color: 'success', text: 'Approved' },
-  REVISING: { color: 'warning', text: 'Revising' },
-};
+import {
+  formatStatusLabel,
+  getReportStatusDefinition,
+  reportStatusCodes,
+} from '@/theme/status';
 
 const ReportList: React.FC = () => {
   const actionRef = useRef<any>();
@@ -33,11 +31,18 @@ const ReportList: React.FC = () => {
       width: 110,
       valueType: 'select',
       valueEnum: Object.fromEntries(
-        Object.entries(reportStatusMap).map(([k, v]) => [k, { text: v.text }])
+        reportStatusCodes.map((code) => {
+          const definition = getReportStatusDefinition(code);
+          return [
+            code,
+            { text: formatStatusLabel(intl, definition), status: definition.tagSemantic },
+          ];
+        }),
       ),
-      render: (_, record) => (
-        <Tag color={reportStatusMap[record.status]?.color}>{reportStatusMap[record.status]?.text || record.status}</Tag>
-      ),
+      render: (_, record) => {
+        const definition = getReportStatusDefinition(record.status);
+        return <Tag color={definition.color}>{formatStatusLabel(intl, definition)}</Tag>;
+      },
     },
     { title: 'Submitted', dataIndex: 'submittedAt', width: 150, valueType: 'dateTime', search: false },
     { title: 'Approved', dataIndex: 'approvedAt', width: 150, valueType: 'dateTime', search: false },

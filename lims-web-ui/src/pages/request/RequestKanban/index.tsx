@@ -3,31 +3,20 @@ import { Card, Col, Row, Tag, Typography, Badge, Empty, Spin } from 'antd';
 import { useRequest } from 'ahooks';
 import { history, useIntl } from '@umijs/max';
 import { getRequests } from '@/services/requestService';
+import {
+  formatStatusLabel,
+  getRequestStatusDefinition,
+  requestStatusCodes,
+} from '@/theme/status';
 import dayjs from 'dayjs';
 
 const { Text } = Typography;
-
-const statusKeys = ['DRAFT', 'SUBMITTED', 'ASSIGNED', 'SAMPLING', 'REPORTING', 'APPROVING', 'COMPLETED', 'REJECTED'] as const;
-
-const statusColors: Record<string, string> = {
-  DRAFT: '#8c8c8c',
-  SUBMITTED: '#1890ff',
-  ASSIGNED: '#722ed1',
-  SAMPLING: '#13c2c2',
-  REPORTING: '#fa8c16',
-  APPROVING: '#eb2f96',
-  COMPLETED: '#52c41a',
-  REJECTED: '#f5222d',
-};
 
 const RequestKanban: React.FC = () => {
   const intl = useIntl();
   const { data, loading } = useRequest(() => getRequests({ page: 0, size: 200 }));
 
   const requests = data?.data?.records ?? [];
-
-  const getStatusLabel = (status: string) =>
-    intl.formatMessage({ id: `request.status.${status}`, defaultMessage: status });
 
   const getDueDateColor = (dueDate: string) => {
     if (!dueDate) return 'default';
@@ -44,14 +33,16 @@ const RequestKanban: React.FC = () => {
     <PageContainer title={intl.formatMessage({ id: 'menu.request.kanban' })}>
       <Spin spinning={loading}>
         <Row gutter={[12, 12]} style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
-          {statusKeys.map((key) => {
+          {requestStatusCodes.map((key) => {
+            const status = getRequestStatusDefinition(key);
+            const statusLabel = formatStatusLabel(intl, status);
             const items = requests.filter((r: any) => r.status === key);
             return (
               <Col flex="220px" key={key}>
                 <div style={{ marginBottom: 8 }}>
-                  <Badge count={items.length} style={{ backgroundColor: statusColors[key] }}>
+                  <Badge count={items.length} style={{ backgroundColor: status.color }}>
                     <Text strong style={{ fontSize: 14 }}>
-                      {getStatusLabel(key)}
+                      {statusLabel}
                     </Text>
                   </Badge>
                 </div>
@@ -65,7 +56,7 @@ const RequestKanban: React.FC = () => {
                       role="button"
                       tabIndex={0}
                       aria-label={`${req.requestNo} - ${req.partName || req.partNumber || ''}`}
-                      style={{ borderLeft: `3px solid ${statusColors[key]}`, cursor: 'pointer' }}
+                      style={{ borderLeft: `3px solid ${status.color}`, cursor: 'pointer' }}
                       onClick={() => history.push(`/request/${req.id}`)}
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); history.push(`/request/${req.id}`); } }}
                     >
@@ -78,6 +69,9 @@ const RequestKanban: React.FC = () => {
                         </Text>
                       </div>
                       <div style={{ marginTop: 4 }}>
+                        <Tag color={status.color} style={{ marginRight: 4 }}>
+                          {statusLabel}
+                        </Tag>
                         <Tag color={req.priority === 'URGENT' ? 'red' : req.priority === 'HIGH' ? 'orange' : 'blue'} style={{ marginRight: 4 }}>
                           {req.priority}
                         </Tag>
