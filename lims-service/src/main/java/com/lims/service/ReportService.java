@@ -12,6 +12,7 @@ import com.lims.model.entity.Report;
 import com.lims.model.entity.Request;
 import com.lims.model.enums.ReportStatus;
 import com.lims.model.enums.RequestStatus;
+import com.lims.service.publication.PublicationCapability;
 import com.lims.service.publication.PublicationService;
 import com.lims.service.report.ReportTemplateService;
 import com.lims.service.report.SampleReportBuilder;
@@ -28,8 +29,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -212,6 +217,7 @@ public class ReportService {
             throw new BusinessException(ErrorCode.ACCESS_DENIED,
                     "Rejector must not be the report author");
         }
+        checkReviewable(report);
 
         report.setStatus(ReportStatus.REVISING.getValue());
         report.setRejectedBy(managerId);
@@ -265,6 +271,47 @@ public class ReportService {
 
         log.info("Revised report: reportId={}, newVersion={}", reportId, newVersion);
         return report;
+    }
+
+    /**
+     * Return the Report's capabilities from one query: allowed actions,
+     * the reasons for unavailable actions and the Publication edit entry.
+     */
+    public ReportCapability getCapabilities(String reportId, String userId) {
+        Report report = reportMapper.selectById(reportId);
+        if (report == null) throw new BusinessException(ErrorCode.DATA_NOT_FOUND);
+        PublicationCapability editCapability = publicationService.capability(report);
+
+        Set<ReportCapability.Action> allowed = new LinkedHashSet<>();
+        Map<ReportCapability.Action, ReportCapability.Reason> reasons = new LinkedHashMap<>();
+        boolean reviewer = SecurityUtils.hasRole("MANAGER") || SecurityUtils.hasRole("ADMIN");
+        boolean editor = reviewer || SecurityUtils.hasRole("ENGINEER");
+        boolean reviewable = isReviewable(report);
+        boolean submittable = ReportStatus.DRAFT.getValue().equals(report.getStatus())
+                || ReportStatus.REVISING.getValue().equals(report.getStatus());
+        boolean author = report.getAuthorId() != null && report.getAuthorId().equals(userId);
+        ReportCapability.Reason submitReason = !editor ? ReportCapability.Reason.ROLE_REQUIRED
+                : !submittable ? ReportCapability.Reason.STATUS_NOT_SUBMITTABLE
+                : !author ? ReportCapability.Reason.NOT_AUTHOR
+                : null;
+        if (submitReason == null) allowed.add(ReportCapability.Action.SUBMIT);
+        else reasons.put(ReportCapability.Action.SUBMIT, submitReason);
+        boolean approved = ReportStatus.APPROVED.getValue().equals(report.getStatus());
+        ReportCapability.Reason reviseReason = !editor ? ReportCapability.Reason.ROLE_REQUIRED
+                : !approved ? ReportCapability.Reason.STATUS_NOT_APPROVED
+                : null;
+        if (reviseReason == null) allowed.add(ReportCapability.Action.REVISE);
+        else reasons.put(ReportCapability.Action.REVISE, reviseReason);
+        for (ReportCapability.Action action
+                : List.of(ReportCapability.Action.APPROVE, ReportCapability.Action.REJECT)) {
+            ReportCapability.Reason reason = !reviewer ? ReportCapability.Reason.ROLE_REQUIRED
+                    : !reviewable ? ReportCapability.Reason.STATUS_NOT_REVIEWABLE
+                    : author ? ReportCapability.Reason.FOUR_EYES
+                    : null;
+            if (reason == null) allowed.add(action);
+            else reasons.put(action, reason);
+        }
+        return new ReportCapability(allowed, reasons, editCapability);
     }
 
     /**
@@ -359,6 +406,19 @@ public class ReportService {
      * the check down here means a future controller that forgets the
      * annotation still cannot bypass the rule.
      */
+    /** A Report is reviewable only while it is IN_REVIEW. */
+    private boolean isReviewable(Report report) {
+        return ReportStatus.IN_REVIEW.getValue().equals(report.getStatus());
+    }
+
+    /** Refuse rejection transitions from terminal or otherwise unreviewable states. */
+    private void checkReviewable(Report report) {
+        if (!isReviewable(report)) {
+            throw new BusinessException(ErrorCode.REPORT_NOT_EDITABLE,
+                    "Report is not in a reviewable state");
+        }
+    }
+
     private void requireRoleAny(String userId, String... allowed) {
         for (String r : allowed) {
             if (SecurityUtils.hasRole(r)) return;
