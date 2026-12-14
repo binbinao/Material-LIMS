@@ -3,17 +3,10 @@ import { Card, Row, Col, Statistic } from 'antd';
 import ReactECharts from 'echarts-for-react';
 import { useRequest } from 'ahooks';
 import { request, useIntl } from '@umijs/max';
-
-/** 状态颜色映射（不需要翻译） */
-const statusColors: Record<string, string> = {
-  SUBMITTED: '#1890ff',
-  ASSIGNED: '#722ed1',
-  SAMPLING: '#fa8c16',
-  REPORTING: '#eb2f96',
-  APPROVING: '#faad14',
-  COMPLETED: '#52c41a',
-  REJECTED: '#f5222d',
-};
+import {
+  formatStatusLabel,
+  getRequestStatusDefinition,
+} from '@/theme/status';
 
 const RequestDashboard: React.FC = () => {
   const intl = useIntl();
@@ -22,9 +15,6 @@ const RequestDashboard: React.FC = () => {
   const byStatus = data?.data?.byStatus ?? {};
   const byBrand = data?.data?.byBrand ?? {};
   const total = data?.data?.total ?? 0;
-
-  const getStatusLabel = (key: string) =>
-    intl.formatMessage({ id: `request.status.${key}`, defaultMessage: key });
 
   const statusPieOption = {
     tooltip: { trigger: 'item' },
@@ -35,11 +25,14 @@ const RequestDashboard: React.FC = () => {
       avoidLabelOverlap: false,
       itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 2 },
       label: { show: true, formatter: '{b}: {c}' },
-      data: Object.entries(byStatus).map(([key, value]) => ({
-        name: getStatusLabel(key),
-        value,
-        itemStyle: { color: statusColors[key] },
-      })),
+      data: Object.entries(byStatus).map(([key, value]) => {
+        const status = getRequestStatusDefinition(key);
+        return {
+          name: formatStatusLabel(intl, status),
+          value,
+          itemStyle: { color: status.color },
+        };
+      }),
     }],
   };
 
@@ -64,10 +57,10 @@ const RequestDashboard: React.FC = () => {
           <Card><Statistic title={intl.formatMessage({ id: 'dashboard.active' })} value={Object.entries(byStatus).filter(([k]) => k !== 'COMPLETED' && k !== 'REJECTED').reduce((s, [, v]) => s + (v as number), 0)} /></Card>
         </Col>
         <Col span={6}>
-          <Card><Statistic title={intl.formatMessage({ id: 'dashboard.completed' })} value={byStatus.COMPLETED || 0} valueStyle={{ color: '#52c41a' }} /></Card>
+          <Card><Statistic title={intl.formatMessage({ id: 'dashboard.completed' })} value={byStatus.COMPLETED || 0} valueStyle={{ color: getRequestStatusDefinition('COMPLETED').color }} /></Card>
         </Col>
         <Col span={6}>
-          <Card><Statistic title={intl.formatMessage({ id: 'dashboard.rejected' })} value={byStatus.REJECTED || 0} valueStyle={{ color: '#f5222d' }} /></Card>
+          <Card><Statistic title={intl.formatMessage({ id: 'dashboard.rejected' })} value={byStatus.REJECTED || 0} valueStyle={{ color: getRequestStatusDefinition('REJECTED').color }} /></Card>
         </Col>
       </Row>
       <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
