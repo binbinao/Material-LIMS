@@ -47,7 +47,7 @@ class ReportServiceSharePointTest {
         SharePointPathResolver resolver = new SharePointPathResolver(props);
 
         svc = new ReportService(reportMapper, null, requestMapper, tpl, conv, storage,
-            client, resolver);
+            client, resolver, mock(com.lims.service.security.ScopedQueryService.class));
         ReflectionTestUtils.setField(svc, "demoEnabled", true);
     }
 

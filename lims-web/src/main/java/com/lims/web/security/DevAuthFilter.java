@@ -71,9 +71,9 @@ public class DevAuthFilter extends OncePerRequestFilter {
             // every controller-level @PreAuthorize("hasAnyRole('MANAGER',
             // 'ADMIN')") trivially pass, hiding real authorization
             // bugs (e.g. an engineer could approve IN_REVIEW reports).
-            // The interceptor is now disabled in dev profile (see
-            // DataPermissionInterceptor#devProfile), so we don't need
-            // this escape hatch anymore.
+            // Dev now limits visible rows through InMemoryScopedQueryService
+            // instead of the SQL interceptor, so we don't need this escape
+            // hatch anymore.
             String roles = dev.roles;
 
             JwtTokenProvider.AuthPrincipal principal = new JwtTokenProvider.AuthPrincipal(

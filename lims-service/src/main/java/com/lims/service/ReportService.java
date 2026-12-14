@@ -15,6 +15,8 @@ import com.lims.model.enums.RequestStatus;
 import com.lims.service.report.ReportTemplateService;
 import com.lims.service.report.SampleReportBuilder;
 import com.lims.service.report.WordToPdfConverter;
+import com.lims.service.security.DataPermissionScope;
+import com.lims.service.security.ScopedQueryService;
 import com.lims.service.sharepoint.SharePointClient;
 import com.lims.service.sharepoint.SharePointException;
 import com.lims.service.sharepoint.SharePointPathResolver;
@@ -47,33 +49,47 @@ public class ReportService {
     private final FileStorageService fileStorageService;
     private final SharePointClient sharePointClient;
     private final SharePointPathResolver sharePointPathResolver;
+    private final ScopedQueryService scopedQueries;
 
     @org.springframework.beans.factory.annotation.Value("${lims.demo.enabled:false}")
     private boolean demoEnabled;
 
     public Page<Report> list(int page, int size, String status, String requestId) {
+        return list(DataPermissionScope.current(), page, size, status, requestId);
+    }
+
+    public Page<Report> list(DataPermissionScope scope, int page, int size,
+                             String status, String requestId) {
         LambdaQueryWrapper<Report> wrapper = new LambdaQueryWrapper<>();
         if (status != null) wrapper.eq(Report::getStatus, status);
         if (requestId != null) wrapper.eq(Report::getRequestId, requestId);
         wrapper.orderByDesc(Report::getCreatedAt);
         long current = page <= 0 ? 1 : page;
-        return reportMapper.selectPage(new Page<>(current, size), wrapper);
+        return scopedQueries.selectPage(scope, Report.class, wrapper, new Page<>(current, size));
     }
 
     public Report getById(String id) {
-        return reportMapper.selectById(id);
+        return getById(DataPermissionScope.current(), id);
+    }
+
+    public Report getById(DataPermissionScope scope, String id) {
+        return scopedQueries.selectById(scope, Report.class, id);
     }
 
     public List<Report> getRevisions(String reportId) {
+        return getRevisions(DataPermissionScope.current(), reportId);
+    }
+
+    public List<Report> getRevisions(DataPermissionScope scope, String reportId) {
         // Issue #60 (P1): the caller passes a report id, but the
         // conceptual query is "all reports that have ever been generated
         // for this request" — i.e. all rows whose request_id matches the
         // parent report's request_id. The original implementation
         // filtered by report.id (== only the current row), hiding the
         // revision history.
-        Report current = reportMapper.selectById(reportId);
+        Report current = getById(scope, reportId);
         if (current == null) return List.of();
-        return reportMapper.selectList(
+        return scopedQueries.selectList(scope, Report.class,
                 new LambdaQueryWrapper<Report>()
                         .eq(Report::getRequestId, current.getRequestId())
                         .orderByDesc(Report::getVersionNumber));
