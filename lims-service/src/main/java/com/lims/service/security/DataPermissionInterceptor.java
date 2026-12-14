@@ -23,85 +23,62 @@ import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.MappedStatement;
 import org.apache.ibatis.session.ResultHandler;
 import org.apache.ibatis.session.RowBounds;
-import org.springframework.core.env.Environment;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-import java.util.Arrays;
-import java.util.Set;
+import java.sql.SQLException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
-import java.sql.SQLException;
-
 /**
- * 数据权限拦截器：根据当前用户角色，对涉及 request / report / analysis_task / sample
- * 等核心业务表的查询，自动追加 WHERE 条件，确保用户只能看到与自己相关的数据行。
+ * MyBatis SQL-rewriting adapter for Data permission. It rewrites SELECTs on
+ * controlled tables using the scope supplied by {@link ScopedQueryService};
+ * callers never depend on this parser directly. MANAGER/ADMIN keep full
+ * visibility, and unparseable controlled-table queries fail closed.
  *
- * 权限映射：
- *   request       → requester_id = 当前用户（委托发起人只能看自己的委托）
- *   analysis_task → assignee_id  = 当前用户（工程师只能看分配给自己的任务）
- *   report        → author_id    = 当前用户（作者只能看自己写的报告）
- *   sample        → received_by  = 当前用户（技术员只能看自己接收的样品）
+ * Dev uses {@link InMemoryScopedQueryService} instead — this interceptor is
+ * not registered in the dev profile, so dev no longer depends on a parser
+ * bypass to see scoped results.
  *
- * 注意：基础数据表（brand / department / equipment 等）和 sys_user 不参与过滤。
- *      MANAGER / ADMIN 也不过滤（看全量）。
- *
- * 实现策略：仅当 SQL 是 SELECT 且 from 单表为受控表 + 当前用户为非管理者角色时，注入条件。
- * 复杂查询优先通过正则回退机制处理；无法证明受控表已过滤时拒绝执行，避免
- * 在 SQL 解析失败时把业务数据暴露给普通用户。
+ * @see TableColumnPolicy for the centralized table-to-column mapping
  */
 @Slf4j
 @Component
+@Profile("!dev")
 public class DataPermissionInterceptor implements InnerInterceptor {
 
-    private static final String ROLE_ADMIN = "ADMIN";
-    private static final String ROLE_MANAGER = "MANAGER";
-    private static final Set<String> KNOWN_CONTROLLED_TABLES =
-            Set.of("request", "analysis_task", "report", "sample");
     private static final Pattern CONTROLLED_TABLE_REFERENCE = Pattern.compile(
             "(?i)\\b(?:from|join)\\s+(?:[\\w\\\"`]+\\.)?[\\\"`]?"
                     + "(request|analysis_task|report|sample)\\b");
     private static final AtomicLong FILTER_FAILURES = new AtomicLong();
 
-    /**
-     * True when the active Spring profile contains "dev". In dev we
-     * skip row-level permission injection entirely — DevAuthFilter
-     * still synthesizes the real role set per X-Dev-User header
-     * (engineer gets ENGINEER only, manager gets MANAGER only, etc.)
-     * so that the controller-level @PreAuthorize and the four-eyes
-     * service guard fire correctly. Without this, dev users would
-     * see "row not found" instead of the real 403/3002 from the
-     * authorization layer.
-     */
-    private final boolean devProfile;
-
-    public DataPermissionInterceptor(Environment env) {
-        this.devProfile = Arrays.asList(env.getActiveProfiles()).contains("dev");
-        if (devProfile) {
-            log.warn("DataPermissionInterceptor running in DISABLED mode (dev profile).");
-        }
-    }
-
     @Override
     public void beforeQuery(Executor executor, MappedStatement ms, Object parameter,
                             RowBounds rowBounds, ResultHandler resultHandler, BoundSql boundSql)
             throws SQLException {
-        if (devProfile) {
-            return;
-        }
         if (InterceptorIgnoreHelper.willIgnoreDataPermission(ms.getId())) {
             return;
         }
-        JwtTokenProvider.AuthPrincipal principal = SecurityUtils.getCurrentPrincipal();
-        if (principal == null) return;
-        if (principal.hasRole(ROLE_ADMIN) || principal.hasRole(ROLE_MANAGER)) return;
+        DataPermissionScope scope = ScopedQueryContext.currentOrNull();
+        if (scope == null) {
+            // Legacy direct-mapper reads (outside ScopedQueryService) still
+            // fall back to the SecurityContext; scoped calls never do.
+            JwtTokenProvider.AuthPrincipal principal = SecurityUtils.getCurrentPrincipal();
+            if (principal == null) return;
+            scope = DataPermissionScope.from(principal);
+        }
+        if (scope.privileged()) return;
+        String userId = scope.userId();
+        if (userId == null || userId.isBlank()) {
+            failClosed("Data permission scope has no user id");
+        }
 
         String originalSql = boundSql.getSql();
         try {
             Statement stmt = CCJSqlParserUtil.parse(originalSql);
             if (!(stmt instanceof Select)) return;
-            // jsqlparser 4.9: PlainSelect 实现了 Select 接口；复杂查询（SetOperationList 等）
-            // 必须先确认不涉及受控表，不能静默放行。
+            // jsqlparser 4.9: PlainSelect implements Select; complex queries
+            // (SetOperationList etc.) must prove they do not touch a controlled table.
             if (!(stmt instanceof PlainSelect ps)) {
                 if (containsControlledTableReference(originalSql)) {
                     failClosed("unsupported select shape");
@@ -116,7 +93,7 @@ public class DataPermissionInterceptor implements InnerInterceptor {
             }
             String tableName = stripQuotes(table.getName()).toLowerCase();
 
-            Expression injected = buildPermissionPredicate(tableName, principal);
+            Expression injected = buildPermissionPredicate(tableName, userId);
             if (injected == null) return;
 
             Expression where = ps.getWhere();
@@ -124,22 +101,22 @@ public class DataPermissionInterceptor implements InnerInterceptor {
             String newSql = ps.toString();
             PluginUtils.mpBoundSql(boundSql).sql(newSql);
             if (log.isDebugEnabled()) {
-                log.debug("Data permission injected. table={}, user={}", tableName, principal.userId());
+                log.debug("Data permission injected. table={}, user={}", tableName, userId);
             }
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
             log.warn("[DataPermission] SQL parse failed for user={}; attempting controlled fallback. error={}",
-                    principal.userId(), e.getMessage());
+                    userId, e.getMessage());
             String outerTable = tryRegexFallback(originalSql);
             if (outerTable != null) {
-                Expression injected = buildPermissionPredicate(outerTable, principal);
+                Expression injected = buildPermissionPredicate(outerTable, userId);
                 if (injected != null) {
                     String newSql = injectWhere(originalSql, injected, outerTable);
                     if (newSql != null) {
                         PluginUtils.mpBoundSql(boundSql).sql(newSql);
                         log.info("[DataPermission] Regex fallback injected permission predicate. table={}, user={}",
-                                outerTable, principal.userId());
+                                outerTable, userId);
                         return;
                     }
                 }
@@ -150,22 +127,9 @@ public class DataPermissionInterceptor implements InnerInterceptor {
         }
     }
 
-    private Expression buildPermissionPredicate(String table, JwtTokenProvider.AuthPrincipal p) {
-        String userId = p.userId();
-        if (userId == null) return null;
-
-        switch (table) {
-            case "request":
-                return eq("requester_id", userId);
-            case "analysis_task":
-                return eq("assignee_id", userId);
-            case "report":
-                return eq("author_id", userId);
-            case "sample":
-                return eq("received_by", userId);
-            default:
-                return null;
-        }
+    private static Expression buildPermissionPredicate(String table, String userId) {
+        String column = TableColumnPolicy.columnFor(table);
+        return column == null ? null : eq(column, userId);
     }
 
     private static EqualsTo eq(String column, String value) {
@@ -181,15 +145,8 @@ public class DataPermissionInterceptor implements InnerInterceptor {
     }
 
     /**
-     * Regex-based fallback for queries jsqlparser can't parse
-     * (JOIN/UNION/CTE). Extracts the first table name after FROM, handling
-     * aliases: for {@code FROM request r}, returns {@code request} not
-     * {@code r}. Only returns a name that matches a known controlled table
-     * (request / analysis_task / report / sample); otherwise returns null.
-     *
-     * Strategy: capture all consecutive identifier tokens after FROM, then
-     * pick the first one that matches a controlled table name (case-insensitive).
-     * This handles: FROM request, FROM request r, FROM request AS r, FROM schema.request.
+     * Regex fallback for queries jsqlparser cannot parse (JOIN/UNION/CTE).
+     * Returns the first controlled table after FROM, handling aliases.
      */
     static String tryRegexFallback(String sql) {
         if (sql == null) return null;
@@ -197,14 +154,12 @@ public class DataPermissionInterceptor implements InnerInterceptor {
                 "(?i)\\bfrom\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\s+(?:as\\s+)?[A-Za-z_][A-Za-z0-9_]*)*)")
                 .matcher(sql);
         if (!m.find()) return null;
-        // Split the captured group into tokens, clean quotes, check against known tables
         String[] tokens = m.group(1).split("\\s+");
         for (String token : tokens) {
             String cleaned = stripQuotes(token).toLowerCase();
-            if (KNOWN_CONTROLLED_TABLES.contains(cleaned)) {
+            if (TableColumnPolicy.isControlledTable(cleaned)) {
                 return cleaned;
             }
-            // Skip alias keywords like "AS"
         }
         return null;
     }
@@ -232,10 +187,8 @@ public class DataPermissionInterceptor implements InnerInterceptor {
     }
 
     /**
-     * Naive WHERE injector: if the SQL has no {@code WHERE} clause,
-     * append {@code WHERE <predicate>}; else append {@code AND <predicate>}.
-     * Returns null if the table name can't be parsed as a known
-     * controlled table.
+     * Naive WHERE injector for the regex fallback: append the predicate with
+     * AND after WHERE, or insert it before GROUP BY / ORDER BY / HAVING / LIMIT.
      */
     private static String injectWhere(String sql, Expression injected, String outerTable) {
         String predicate = injected.toString();
@@ -246,7 +199,6 @@ public class DataPermissionInterceptor implements InnerInterceptor {
             int idx = whereM.end();
             newSql = sql.substring(0, idx) + " (" + predicate + ") AND" + sql.substring(idx);
         } else {
-            // No WHERE — append before any GROUP BY / ORDER BY / LIMIT / HAVING.
             java.util.regex.Matcher endM = java.util.regex.Pattern.compile(
                     "(?i)\\b(group\\s+by|order\\s+by|having|limit)\\b").matcher(sql);
             if (endM.find()) {

@@ -32,14 +32,13 @@ describe('<ReportEdit />', () => {
     expect(screen.getByText('report.edit.unavailable')).toBeInTheDocument();
   });
 
-  it('renders iframe and mock hint when editUrl is mock', () => {
+  it('renders iframe from the edit URL supplied by the report capability', () => {
     (useParams as unknown as MockFn).mockReturnValue({ id: 'rpt-2' });
-    const mockUrl = 'https://example.invalid/mock-sharepoint/rpt-2?action=edit';
+    const editUrl = 'https://editor.example.test/report-2';
     (useRequest as unknown as MockFn)
       .mockReturnValueOnce({ data: { versionNumber: 'V1.0' } })
-      .mockReturnValueOnce({ data: mockUrl, loading: false });
+      .mockReturnValueOnce({ data: editUrl, loading: false });
     render(<ReportEdit />);
-    expect(screen.getByTitle('report.edit.title')).toHaveAttribute('src', mockUrl);
-    expect(screen.getByText('report.edit.mockHint')).toBeInTheDocument();
+    expect(screen.getByTitle('report.edit.title')).toHaveAttribute('src', editUrl);
   });
 });

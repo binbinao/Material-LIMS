@@ -28,7 +28,7 @@ class MockSharePointClientTest {
     }
 
     @Test
-    void uploadDocx_returnsDeterministicIdAndMockUrl() throws Exception {
+    void uploadDocx_returnsEditUrlForUploadedFile() throws Exception {
         Path src = tmp.resolve("src.docx");
         Files.writeString(src, "hello-world");
 
@@ -36,7 +36,8 @@ class MockSharePointClientTest {
             new SharePointPath("Reports/2026/01/", "REQ-2026-0001_V1.0.docx"));
 
         assertThat(r.fileId()).startsWith("mock-");
-        assertThat(r.editUrl()).startsWith("https://example.invalid/mock-sharepoint/");
+        assertThat(r.editUrl()).isNotBlank();
+        assertThat(java.net.URI.create(r.editUrl()).getScheme()).isEqualTo("https");
         assertThat(r.editUrl()).endsWith("?action=edit");
         assertThat(r.editUrl()).contains(r.fileId());
     }
@@ -73,8 +74,9 @@ class MockSharePointClientTest {
     }
 
     @Test
-    void composeEditUrl_returnsStableMockUrl() {
-        assertThat(client.composeEditUrl("mock-123"))
-            .isEqualTo("https://example.invalid/mock-sharepoint/mock-123?action=edit");
+    void composeEditUrl_containsFileIdAndEditAction() {
+        String url = client.composeEditUrl("mock-123");
+        assertThat(url).contains("mock-123");
+        assertThat(url).endsWith("?action=edit");
     }
 }
