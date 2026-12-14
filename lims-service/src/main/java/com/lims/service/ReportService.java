@@ -16,6 +16,7 @@ import com.lims.service.publication.PublicationCapability;
 import com.lims.service.publication.PublicationService;
 import com.lims.service.report.ReportTemplateService;
 import com.lims.service.report.SampleReportBuilder;
+import com.lims.service.report.SignedTransitionService;
 import com.lims.service.report.WordToPdfConverter;
 import com.lims.service.security.DataPermissionScope;
 import com.lims.service.security.ScopedQueryService;
@@ -44,6 +45,9 @@ import java.util.Set;
 @Transactional(readOnly = true)
 public class ReportService {
 
+    private static final String APPROVAL_MEANING =
+            "I approve this report as accurate and complete";
+
     private final ReportMapper reportMapper;
     @SuppressWarnings("unused")
     private final AnalysisTaskMapper analysisTaskMapper;
@@ -53,6 +57,7 @@ public class ReportService {
     private final FileStorageService fileStorageService;
     private final PublicationService publicationService;
     private final ScopedQueryService scopedQueries;
+    private final SignedTransitionService signedTransitions;
 
     @org.springframework.beans.factory.annotation.Value("${lims.demo.enabled:false}")
     private boolean demoEnabled;
@@ -195,16 +200,10 @@ public class ReportService {
         // SecurityContext via SecurityUtils.
         requireRoleAny(managerId, "MANAGER", "ADMIN");
 
-        report.setStatus(ReportStatus.APPROVED.getValue());
-        report.setApprovedBy(managerId);
-        report.setApprovedAt(LocalDateTime.now());
-
-        // Issue #82: Record e-signature for 21 CFR Part 11 compliance
-        report.setSignatureUserId(managerId);
-        report.setSignatureMeaning("I approve this report as accurate and complete");
-        report.setSignedAt(LocalDateTime.now());
-
-        reportMapper.updateById(report);
+        // State, E-signature and Audit trail evidence are persisted by one
+        // Report-module transition so a reviewer cannot see a signed Report
+        // whose evidence was written separately (or not at all).
+        signedTransitions.approve(report, managerId, APPROVAL_MEANING);
 
         log.info("Approved report with e-signature: reportId={}, approvedBy={}", reportId, managerId);
     }

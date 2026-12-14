@@ -48,7 +48,7 @@ class ReportCapabilityTest {
         service = new ReportService(reportMapper, mock(AnalysisTaskMapper.class),
                 mock(RequestMapper.class), mock(ReportTemplateService.class),
                 mock(WordToPdfConverter.class), mock(FileStorageService.class),
-                publicationService, null);
+                publicationService, null, mock(com.lims.service.report.SignedTransitionService.class));
     }
 
     @AfterEach
