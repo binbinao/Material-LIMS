@@ -36,7 +36,7 @@ class ReportServiceRejectStatusGuardTest {
     void setUp() {
         reportMapper = mock(ReportMapper.class);
         service = new ReportService(reportMapper, null, null, null, null, null,
-                mock(PublicationService.class));
+                mock(PublicationService.class), null);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("manager-1", "n/a",
                         List.of(new SimpleGrantedAuthority("ROLE_MANAGER"))));
