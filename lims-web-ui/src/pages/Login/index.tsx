@@ -3,6 +3,7 @@ import { UserOutlined, LockOutlined, LoginOutlined, ThunderboltOutlined } from '
 import { useState } from 'react';
 import { history, useModel } from '@umijs/max';
 import { login } from '@/services/requestService';
+import { designTokens } from '@/theme';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -75,7 +76,7 @@ const Login: React.FC = () => {
   return (
     <div style={{
       display: 'flex', justifyContent: 'center', alignItems: 'center',
-      minHeight: '100vh', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+      minHeight: '100vh', background: designTokens.color.background,
     }}>
       <Card style={{ width: 420, borderRadius: 12, boxShadow: '0 8px 24px rgba(0,0,0,0.15)' }}>
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
@@ -88,7 +89,7 @@ const Login: React.FC = () => {
             form={loginForm}
             layout="vertical"
             onFinish={handleLogin}
-            initialValues={{ loginId: 'admin', password: 'password' }}
+            initialValues={isDev ? { loginId: 'admin', password: 'password' } : undefined}
             style={{ width: '100%' }}
           >
             <Form.Item
