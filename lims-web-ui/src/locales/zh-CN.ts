@@ -13,7 +13,7 @@ export default {
   'menu.equipment.status': '设备状态',
   'menu.equipment.repairs': '维修记录',
   'menu.dashboard': '仪表盘',
-  'menu.dashboard.requestStats': 'Request 统计',
+  'menu.dashboard.requestStats': '委托统计',
   'menu.dashboard.costStats': '成本统计',
   'menu.basicData': '基础数据',
   'menu.basicData.brands': '品牌管理',
@@ -51,6 +51,11 @@ export default {
   'common.download': '下载',
   'common.detail': '详情',
   'common.export': '导出',
+
+  // User menu
+  'userMenu.logout': '退出登录',
+  'userMenu.guest': '访客',
+  'userMenu.unknown': '未知用户',
 
   // Equipment
   'equipment.name': '设备名称',
@@ -127,6 +132,15 @@ export default {
   'dashboard.costBreakdown': '成本明细',
 
   // Request
+  'request.list.requestNo': '委托编号',
+  'request.list.brand': '品牌',
+  'request.list.partNumber': '部件号',
+  'request.list.partName': '部件名称',
+  'request.list.priority': '优先级',
+  'request.list.status': '状态',
+  'request.list.dueDate': '到期日',
+  'request.list.totalCost': '总费用',
+  'request.list.created': '创建时间',
   'request.create.basicInfo': '基本信息',
   'request.create.partSupplier': '部件与供应商',
   'request.create.requestDetails': '委托详情',
