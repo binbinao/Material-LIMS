@@ -293,7 +293,7 @@ public class ReportService {
      * the reasons for unavailable actions and the Publication edit entry.
      */
     public ReportCapability getCapabilities(String reportId, String userId) {
-        Report report = reportMapper.selectById(reportId);
+        Report report = getById(DataPermissionScope.current(), reportId);
         if (report == null) throw new BusinessException(ErrorCode.DATA_NOT_FOUND);
         PublicationCapability editCapability = publicationService.capability(report);
 

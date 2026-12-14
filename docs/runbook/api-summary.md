@@ -207,6 +207,7 @@
 |------|------|------|
 | **GET** | `/api/v1/reports` | Get / |
 | **GET** | `/api/v1/reports/{id}` | Get /{id} |
+| **GET** | `/api/v1/reports/{id}/capabilities` | Get /{id}/capabilities |
 | **GET** | `/api/v1/reports/{id}/edit-url` | Get /{id}/edit-url |
 | **GET** | `/api/v1/reports/{id}/revisions` | Get /{id}/revisions |
 | **GET** | `/api/v1/reports/{id}/sample-word` | Get /{id}/sample-word |

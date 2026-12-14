@@ -1,5 +1,7 @@
 package com.lims.service;
 
+import com.lims.common.exception.BusinessException;
+import com.lims.common.exception.ErrorCode;
 import com.lims.dao.mapper.AnalysisTaskMapper;
 import com.lims.dao.mapper.ReportMapper;
 import com.lims.dao.mapper.RequestMapper;
@@ -9,6 +11,8 @@ import com.lims.service.publication.PublicationCapability;
 import com.lims.service.publication.PublicationService;
 import com.lims.service.report.ReportTemplateService;
 import com.lims.service.report.WordToPdfConverter;
+import com.lims.service.security.DataPermissionScope;
+import com.lims.service.security.ScopedQueryService;
 import com.lims.service.storage.FileStorageService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +26,11 @@ import java.util.List;
 import static com.lims.service.ReportCapability.Action;
 import static com.lims.service.ReportCapability.Reason;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,6 +45,7 @@ class ReportCapabilityTest {
     private static final String EDIT_URL = "https://editor.example.test/report-1";
 
     private ReportMapper reportMapper;
+    private ScopedQueryService scopedQueries;
     private PublicationService publicationService;
     private ReportService service;
 
@@ -44,11 +53,13 @@ class ReportCapabilityTest {
     void setUp() {
         SecurityContextHolder.clearContext();
         reportMapper = mock(ReportMapper.class);
+        scopedQueries = mock(ScopedQueryService.class);
         publicationService = mock(PublicationService.class);
         service = new ReportService(reportMapper, mock(AnalysisTaskMapper.class),
                 mock(RequestMapper.class), mock(ReportTemplateService.class),
                 mock(WordToPdfConverter.class), mock(FileStorageService.class),
-                publicationService, null, mock(com.lims.service.report.SignedTransitionService.class));
+                publicationService, scopedQueries,
+                mock(com.lims.service.report.SignedTransitionService.class));
     }
 
     @AfterEach
@@ -59,7 +70,8 @@ class ReportCapabilityTest {
     @Test
     void capabilitiesUseOneReportQueryAndThePublicationCapability() {
         Report report = report("rpt-1", "engineer-1", ReportStatus.IN_REVIEW);
-        when(reportMapper.selectById("rpt-1")).thenReturn(report);
+        when(scopedQueries.selectById(any(DataPermissionScope.class), eq(Report.class), eq("rpt-1")))
+                .thenReturn(report);
         PublicationCapability edit = PublicationCapability.enabled(EDIT_URL);
         when(publicationService.capability(report)).thenReturn(edit);
         grantRole("manager-1", "MANAGER");
@@ -67,14 +79,16 @@ class ReportCapabilityTest {
         ReportCapability capability = service.getCapabilities("rpt-1", "manager-1");
 
         assertThat(capability.editCapability()).isEqualTo(edit);
-        verify(reportMapper, times(1)).selectById("rpt-1");
+        verify(scopedQueries, times(1))
+                .selectById(any(DataPermissionScope.class), eq(Report.class), eq("rpt-1"));
         verify(publicationService, times(1)).capability(report);
     }
 
     @Test
     void managerMayReviewAnotherAuthorsReportInReview() {
         Report report = report("rpt-1", "engineer-1", ReportStatus.IN_REVIEW);
-        when(reportMapper.selectById("rpt-1")).thenReturn(report);
+        when(scopedQueries.selectById(any(DataPermissionScope.class), eq(Report.class), eq("rpt-1")))
+                .thenReturn(report);
         when(publicationService.capability(report)).thenReturn(PublicationCapability.disabled());
         grantRole("manager-1", "MANAGER");
 
@@ -89,7 +103,8 @@ class ReportCapabilityTest {
     @Test
     void authorCannotReviewOwnReportBecauseOfFourEyes() {
         Report report = report("rpt-1", "manager-1", ReportStatus.IN_REVIEW);
-        when(reportMapper.selectById("rpt-1")).thenReturn(report);
+        when(scopedQueries.selectById(any(DataPermissionScope.class), eq(Report.class), eq("rpt-1")))
+                .thenReturn(report);
         when(publicationService.capability(report)).thenReturn(PublicationCapability.disabled());
         grantRole("manager-1", "MANAGER");
 
@@ -103,7 +118,8 @@ class ReportCapabilityTest {
     @Test
     void nonReviewerCannotSeeReviewActions() {
         Report report = report("rpt-1", "engineer-1", ReportStatus.IN_REVIEW);
-        when(reportMapper.selectById("rpt-1")).thenReturn(report);
+        when(scopedQueries.selectById(any(DataPermissionScope.class), eq(Report.class), eq("rpt-1")))
+                .thenReturn(report);
         when(publicationService.capability(report)).thenReturn(PublicationCapability.disabled());
         grantRole("engineer-2", "ENGINEER");
 
@@ -117,7 +133,8 @@ class ReportCapabilityTest {
     @Test
     void nonAuthorCannotSeeSubmitAction() {
         Report report = report("rpt-1", "engineer-1", ReportStatus.REVISING);
-        when(reportMapper.selectById("rpt-1")).thenReturn(report);
+        when(scopedQueries.selectById(any(DataPermissionScope.class), eq(Report.class), eq("rpt-1")))
+                .thenReturn(report);
         when(publicationService.capability(report)).thenReturn(PublicationCapability.disabled());
         grantRole("engineer-2", "ENGINEER");
 
@@ -130,7 +147,8 @@ class ReportCapabilityTest {
     @Test
     void authorMaySubmitDraftReport() {
         Report report = report("rpt-1", "engineer-1", ReportStatus.DRAFT);
-        when(reportMapper.selectById("rpt-1")).thenReturn(report);
+        when(scopedQueries.selectById(any(DataPermissionScope.class), eq(Report.class), eq("rpt-1")))
+                .thenReturn(report);
         when(publicationService.capability(report)).thenReturn(PublicationCapability.disabled());
         grantRole("engineer-1", "ENGINEER");
 
@@ -143,7 +161,8 @@ class ReportCapabilityTest {
     @Test
     void authorMayReviseApprovedReport() {
         Report report = report("rpt-1", "engineer-1", ReportStatus.APPROVED);
-        when(reportMapper.selectById("rpt-1")).thenReturn(report);
+        when(scopedQueries.selectById(any(DataPermissionScope.class), eq(Report.class), eq("rpt-1")))
+                .thenReturn(report);
         when(publicationService.capability(report)).thenReturn(PublicationCapability.disabled());
         grantRole("engineer-1", "ENGINEER");
 
@@ -151,6 +170,41 @@ class ReportCapabilityTest {
 
         assertThat(capability.allowedActions()).contains(Action.REVISE);
         assertThat(capability.reasons()).doesNotContainKey(Action.REVISE);
+    }
+
+    @Test
+    void crossUserCannotReadCapabilitiesOfAnotherUsersReport() {
+        Report report = report("rpt-1", "engineer-1", ReportStatus.IN_REVIEW);
+        when(scopedQueries.selectById(any(DataPermissionScope.class), eq(Report.class), eq("rpt-1")))
+                .thenAnswer(invocation -> {
+                    DataPermissionScope scope = invocation.getArgument(0);
+                    return scope.privileged() || scope.userId().equals("engineer-1") ? report : null;
+                });
+        grantRole("engineer-2", "ENGINEER");
+
+        assertThatThrownBy(() -> service.getCapabilities("rpt-1", "engineer-2"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getCode())
+                .isEqualTo(ErrorCode.DATA_NOT_FOUND.getCode());
+        verify(publicationService, never()).capability(any(Report.class));
+    }
+
+    @Test
+    void authorAndManagerCanReadCapabilities() {
+        Report report = report("rpt-1", "engineer-1", ReportStatus.IN_REVIEW);
+        when(scopedQueries.selectById(any(DataPermissionScope.class), eq(Report.class), eq("rpt-1")))
+                .thenReturn(report);
+        when(publicationService.capability(report)).thenReturn(PublicationCapability.disabled());
+
+        grantRole("engineer-1", "ENGINEER");
+        ReportCapability authorCapability = service.getCapabilities("rpt-1", "engineer-1");
+        assertThat(authorCapability).isNotNull();
+        assertThat(authorCapability.reasons().get(Action.SUBMIT)).isEqualTo(Reason.STATUS_NOT_SUBMITTABLE);
+
+        grantRole("manager-1", "MANAGER");
+        ReportCapability managerCapability = service.getCapabilities("rpt-1", "manager-1");
+        assertThat(managerCapability).isNotNull();
+        assertThat(managerCapability.allowedActions()).contains(Action.APPROVE, Action.REJECT);
     }
 
     private Report report(String id, String authorId, ReportStatus status) {
