@@ -33,7 +33,7 @@ describe('RequestDetail Generate Report button', () => {
   it('imports createReport from the service module', () => {
     const src = readRequestDetail()
     expect(src).toMatch(
-      /import\s*\{[^}]*\bcreateReport\b[^}]*\}\s*from\s*['"]@\/services\/requestService['"]/,
+      /import\s*\{[^}]*\bcreateReport\b[^}]*\}\s*from\s*['"]@\/services\/(?:requestService|commands\/report)['"]/,
     )
   })
 

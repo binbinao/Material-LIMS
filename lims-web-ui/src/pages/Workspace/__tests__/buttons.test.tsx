@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getMyDashboard, getMyPendingTasks } from '@/services/requestService';
+import { getMyDashboard } from '@/services/requestService';
+import { getMyPendingTasks } from '@/services/commands/request';
 import { mockHistory } from '@/tests/setup';
 import { renderWithProviders } from '@/tests/helpers/render';
 import Workspace from '../index';
@@ -12,10 +13,9 @@ describe('Workspace buttons', () => {
       code: 200,
       data: { requestStats: { DRAFT: 1, SUBMITTED: 2 }, pendingTasks: 1, overdue: 0 },
     });
-    (getMyPendingTasks as jest.Mock).mockResolvedValue({
-      code: 200,
-      data: [{ taskName: 'Review', requestId: 'req-001' }],
-    });
+    (getMyPendingTasks as jest.Mock).mockResolvedValue([
+      { taskName: 'Review', requestId: 'req-001' },
+    ]);
   });
 
   it('navigates to request list when Draft card clicked', async () => {

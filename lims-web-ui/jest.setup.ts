@@ -172,3 +172,54 @@ jest.mock('@/services/requestService', () => {
   };
 });
 
+// Ticket #117: pages call typed aggregate commands, so their tests mock a
+// small typed interface (unwrapped data), never the R<T> envelope shape.
+jest.mock('@/services/commands/request', () => {
+  const emptyPage = () =>
+    jest.fn(() =>
+      Promise.resolve({ records: [], total: 0, size: 20, current: 1 }),
+    );
+  const single = () => jest.fn(() => Promise.resolve({}));
+  const voidCommand = () => jest.fn(() => Promise.resolve(undefined));
+  return {
+    __esModule: true,
+    listRequests: emptyPage(),
+    getRequest: single(),
+    createRequest: single(),
+    submitRequest: voidCommand(),
+    assignRequest: voidCommand(),
+    rejectRequest: voidCommand(),
+    receiveSample: voidCommand(),
+    startReporting: voidCommand(),
+    completeRequest: voidCommand(),
+    listRequestTasks: jest.fn(() => Promise.resolve([])),
+    updateAnalysisTask: voidCommand(),
+    getRequestWorkflow: single(),
+    getMyPendingTasks: jest.fn(() => Promise.resolve([])),
+  };
+});
+
+jest.mock('@/services/commands/report', () => {
+  const emptyPage = () =>
+    jest.fn(() =>
+      Promise.resolve({ records: [], total: 0, size: 20, current: 1 }),
+    );
+  const single = () => jest.fn(() => Promise.resolve({}));
+  const voidCommand = () => jest.fn(() => Promise.resolve(undefined));
+  return {
+    __esModule: true,
+    listReports: emptyPage(),
+    getReport: single(),
+    createReport: single(),
+    submitReport: voidCommand(),
+    approveReport: voidCommand(),
+    rejectReport: voidCommand(),
+    reviseReport: single(),
+    listReportRevisions: jest.fn(() => Promise.resolve([])),
+    getReportEditUrl: jest.fn(() => Promise.resolve(null)),
+    getReportSampleWordUrl: (id: string) =>
+      `/api/v1/reports/${id}/sample-word`,
+    syncReportFromSharePoint: voidCommand(),
+  };
+});
+

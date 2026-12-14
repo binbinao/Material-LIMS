@@ -3,7 +3,20 @@ import { Card, Descriptions, Tag, Button, Steps, Table, Modal, Form, Input, App,
 import { useParams, history, useAccess, useIntl } from '@umijs/max';
 import { useRequest } from 'ahooks';
 import { useState } from 'react';
-import { getRequest, getRequestTasks, getRequestWorkflow, submitRequest, assignRequest, rejectRequest, receiveSample, startReporting, completeRequest, updateAnalysisTask, getAdminUsers, createReport } from '@/services/requestService';
+import { getAdminUsers } from '@/services/requestService';
+import {
+  getRequest,
+  listRequestTasks,
+  getRequestWorkflow,
+  submitRequest,
+  assignRequest,
+  rejectRequest,
+  receiveSample,
+  startReporting,
+  completeRequest,
+  updateAnalysisTask,
+} from '@/services/commands/request';
+import { createReport } from '@/services/commands/report';
 import dayjs from 'dayjs';
 
 const statusSteps = ['DRAFT', 'SUBMITTED', 'ASSIGNED', 'SAMPLING', 'REPORTING', 'APPROVING', 'COMPLETED'];
@@ -14,13 +27,13 @@ const RequestDetail: React.FC = () => {
   const intl = useIntl();
 
   const { data: requestData, loading: reqLoading, refresh } = useRequest(() => getRequest(params.id));
-  const { data: tasksData, refresh: refreshTasks } = useRequest(() => getRequestTasks(params.id));
+  const { data: tasksData, refresh: refreshTasks } = useRequest(() => listRequestTasks(params.id));
   const { data: workflowData } = useRequest(() => getRequestWorkflow(params.id));
   const { data: usersData } = useRequest(() => getAdminUsers({ page: 1, size: 200 }));
 
-  const req = requestData?.data;
-  const tasks = tasksData?.data ?? [];
-  const workflow = workflowData?.data;
+  const req = requestData;
+  const tasks = tasksData ?? [];
+  const workflow = workflowData;
 
   const getStatusText = (s: string) => intl.formatMessage({ id: `request.status.${s}`, defaultMessage: s });
 
@@ -38,7 +51,7 @@ const RequestDetail: React.FC = () => {
     PENDING: 'default', IN_PROGRESS: 'processing', COMPLETED: 'success', DELAYED: 'error',
   };
 
-  const engineers = (usersData?.data?.records ?? []).filter((u: any) =>
+  const engineers = (usersData?.data?.records ?? []).filter((u: API.ISysUser) =>
     (u.roles || '').split(',').includes('ENGINEER'),
   );
 
@@ -61,17 +74,13 @@ const RequestDetail: React.FC = () => {
   const handleAssign = async () => {
     const assignments = tasks
       .map((t: API.AnalysisTask) => ({ taskId: t.id, engineerId: assignMap[t.id] }))
-      .filter((a: { engineerId?: string }) => !!a.engineerId);
+      .filter((a): a is { taskId: string; engineerId: string } => !!a.engineerId);
     if (assignments.length === 0) {
       message.error(intl.formatMessage({ id: 'request.detail.msg.selectEngineer', defaultMessage: 'Please assign an engineer to at least one task' }));
       return;
     }
     try {
-      const res = await assignRequest(params.id, assignments as { taskId: string; engineerId: string }[]);
-      if (res?.code !== 200) {
-        message.error(res?.message || intl.formatMessage({ id: 'request.detail.msg.assignmentFailed', defaultMessage: 'Assignment failed' }));
-        return;
-      }
+      await assignRequest(params.id, assignments);
       message.success(intl.formatMessage({ id: 'request.detail.msg.requestAssigned', defaultMessage: 'Request assigned' }));
       setAssignOpen(false);
       setAssignMap({});
@@ -219,7 +228,7 @@ const RequestDetail: React.FC = () => {
     },
     {
       title: intl.formatMessage({ id: 'request.detail.table.action', defaultMessage: 'Action' }), width: 180,
-      render: (_: any, record: API.AnalysisTask) => {
+      render: (_: unknown, record: API.AnalysisTask) => {
         if (record.status === 'PENDING') return <Button size="small" onClick={() => handleTaskStatusChange(record.id, 'IN_PROGRESS')}>{intl.formatMessage({ id: 'request.detail.btn.start', defaultMessage: 'Start' })}</Button>;
         if (record.status === 'IN_PROGRESS') return <Button size="small" type="primary" onClick={() => handleTaskStatusChange(record.id, 'COMPLETED')}>{intl.formatMessage({ id: 'request.detail.btn.complete', defaultMessage: 'Complete' })}</Button>;
         return null;
@@ -307,10 +316,10 @@ const RequestDetail: React.FC = () => {
                 onClick={async () => {
                   setCreatingReport(true);
                   try {
-                    const res = await createReport(params.id);
-                    if (res?.code === 200 && res?.data?.id) {
+                    const report = await createReport(params.id);
+                    if (report?.id) {
                       message.success(intl.formatMessage({ id: 'request.detail.msg.reportGenerated', defaultMessage: 'Report generated' }));
-                      history.push(`/report/${res.data.id}`);
+                      history.push(`/report/${report.id}`);
                     } else {
                       message.success(intl.formatMessage({ id: 'request.detail.msg.reportGenerated', defaultMessage: 'Report generated' }));
                       refresh();
@@ -344,13 +353,13 @@ const RequestDetail: React.FC = () => {
                 { title: intl.formatMessage({ id: 'request.detail.table.itemId', defaultMessage: 'Item ID' }), dataIndex: 'itemId', width: 160 },
                 {
                   title: intl.formatMessage({ id: 'request.detail.table.engineer', defaultMessage: 'Engineer' }),
-                  render: (_: any, record: API.AnalysisTask) => (
+                  render: (_: unknown, record: API.AnalysisTask) => (
                     <Select
                       style={{ width: '100%' }}
                       placeholder={intl.formatMessage({ id: 'request.detail.btn.assign', defaultMessage: 'Select engineer' })}
                       value={assignMap[record.id]}
                       onChange={(v) => setAssignMap((m) => ({ ...m, [record.id]: v }))}
-                      options={engineers.map((e: any) => ({
+                      options={engineers.map((e: API.ISysUser) => ({
                         label: e.displayName || e.email || e.id,
                         value: e.id,
                       }))}

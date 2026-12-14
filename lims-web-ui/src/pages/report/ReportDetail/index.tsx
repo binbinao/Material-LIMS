@@ -2,7 +2,15 @@ import { PageContainer } from '@ant-design/pro-components';
 import { Card, Descriptions, Tag, Button, Space, App, Modal, Form, Input } from 'antd';
 import { useParams, history, useAccess, useModel, useIntl } from '@umijs/max';
 import { useRequest } from 'ahooks';
-import { getReport, submitReport, approveReport, rejectReport, reviseReport, getReportEditUrl, syncReportFromSharePoint } from '@/services/requestService';
+import {
+  getReport,
+  submitReport,
+  approveReport,
+  rejectReport,
+  reviseReport,
+  getReportSampleWordUrl,
+  syncReportFromSharePoint,
+} from '@/services/commands/report';
 import dayjs from 'dayjs';
 
 const reportStatusColor: Record<string, string> = {
@@ -24,7 +32,7 @@ const ReportDetail: React.FC = () => {
   const currentUserId = initialState?.currentUser?.id;
 
   const { data: reportData, loading, refresh } = useRequest(() => getReport(params.id));
-  const report = reportData?.data;
+  const report = reportData;
 
   const getReportStatusText = (s: string) =>
     intl.formatMessage({ id: `report.status.${s}`, defaultMessage: s });
@@ -72,7 +80,7 @@ const ReportDetail: React.FC = () => {
           return;
         case 'edit':
           // Use sharepointEditUrl already returned by getReport; no extra round-trip.
-          if (report.sharepointEditUrl) {
+          if (report?.sharepointEditUrl) {
             window.open(report.sharepointEditUrl, '_blank');
           }
           return;
@@ -162,7 +170,7 @@ const ReportDetail: React.FC = () => {
 
           <Card title={intl.formatMessage({ id: 'report.detail.document' })} style={{ marginBottom: 16 }}>
             <Space>
-              <Button type="link" href={`/api/v1/reports/${report.id}/sample-word`} target="_blank">{intl.formatMessage({ id: 'common.download' })} Word</Button>
+              <Button type="link" href={getReportSampleWordUrl(report.id)} target="_blank">{intl.formatMessage({ id: 'common.download' })} Word</Button>
               {report.pdfUrl && <Button type="link" href={report.pdfUrl} target="_blank">{intl.formatMessage({ id: 'common.download' })} PDF</Button>}
             </Space>
           </Card>

@@ -2,7 +2,8 @@ import { PageContainer } from '@ant-design/pro-components';
 import { Card, Row, Col, Statistic, Typography, Spin, List, Button } from 'antd';
 import { useModel, history, useIntl } from '@umijs/max';
 import { useRequest } from 'ahooks';
-import { getMyDashboard, getMyPendingTasks } from '@/services/requestService';
+import { getMyDashboard } from '@/services/requestService';
+import { getMyPendingTasks, PendingRequestTask } from '@/services/commands/request';
 
 const Workspace: React.FC = () => {
   const { initialState } = useModel('@@initialState');
@@ -17,7 +18,7 @@ const Workspace: React.FC = () => {
 
   const stats = dashboardData?.data;
   const requestStats = stats?.requestStats ?? {};
-  const pendingTasks = tasksData?.data ?? [];
+  const pendingTasks = tasksData ?? [];
 
   /** 获取委托状态的中文翻译 */
   const getStatusLabel = (status: string) => {
@@ -62,7 +63,7 @@ const Workspace: React.FC = () => {
               <List
                 dataSource={pendingTasks.slice(0, 5)}
                 locale={{ emptyText: intl.formatMessage({ id: 'workspace.noPendingTasks' }) }}
-                renderItem={(item: any) => (
+                renderItem={(item: PendingRequestTask) => (
                   <List.Item
                     actions={[<a key="go" onClick={() => history.push(`/request/${item.requestId}`)}>{intl.formatMessage({ id: 'workspace.view' })}</a>]}
                   >

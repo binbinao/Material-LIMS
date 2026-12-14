@@ -1,10 +1,10 @@
-import type { ProColumns } from '@ant-design/pro-components';
+import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { ProTable } from '@ant-design/pro-components';
 import { Button, Tag, App } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useRef } from 'react';
 import { history, useIntl } from '@umijs/max';
-import { getRequests } from '@/services/requestService';
+import { listRequests } from '@/services/commands/request';
 import {
   formatStatusLabel,
   getRequestStatusDefinition,
@@ -19,11 +19,11 @@ const priorityColorMap: Record<string, string> = {
 };
 
 const RequestList: React.FC = () => {
-  const actionRef = useRef<any>();
+  const actionRef = useRef<ActionType>();
   const intl = useIntl();
   const { message } = App.useApp();
 
-  const columns: ProColumns<any>[] = [
+  const columns: ProColumns<API.Request>[] = [
     {
       title: intl.formatMessage({ id: 'request.list.requestNo' }),
       dataIndex: 'requestNo',
@@ -76,7 +76,7 @@ const RequestList: React.FC = () => {
       actionRef={actionRef}
       request={async (params) => {
         try {
-          const result = await getRequests({
+          const result = await listRequests({
             page: params.current,
             size: params.pageSize,
             status: params.status,
@@ -84,12 +84,12 @@ const RequestList: React.FC = () => {
             keyword: params.keyword,
           });
           return {
-            data: result?.data?.records ?? [],
-            total: result?.data?.total ?? 0,
-            success: result?.code === 200,
+            data: result.records,
+            total: result.total,
+            success: true,
           };
-        } catch (e: any) {
-          message.error(e?.message || 'Load failed');
+        } catch (error: unknown) {
+          message.error(error instanceof Error ? error.message : 'Load failed');
           return { data: [], total: 0, success: false };
         }
       }}

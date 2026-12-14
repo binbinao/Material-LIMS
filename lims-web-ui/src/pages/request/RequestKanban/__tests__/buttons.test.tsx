@@ -1,11 +1,11 @@
 import { screen, waitFor } from '@testing-library/react';
-import { getRequests } from '@/services/requestService';
+import { listRequests } from '@/services/commands/request';
 import { renderWithProviders } from '@/tests/helpers/render';
 import RequestKanban from '../index';
 
 describe('RequestKanban', () => {
   beforeEach(() => {
-    (getRequests as jest.Mock).mockResolvedValue({ code: 200, data: { records: [], total: 0 } });
+    (listRequests as jest.Mock).mockResolvedValue({ records: [], total: 0 });
   });
 
   it('renders without buttons (kanban cards are not clickable)', () => {
@@ -14,12 +14,9 @@ describe('RequestKanban', () => {
   });
 
   it('shows localized request status on both the column and its cards', async () => {
-    (getRequests as jest.Mock).mockResolvedValue({
-      code: 200,
-      data: {
-        records: [{ id: 'req-002', requestNo: 'REQ-2026-0002', status: 'SAMPLING' }],
-        total: 1,
-      },
+    (listRequests as jest.Mock).mockResolvedValue({
+      records: [{ id: 'req-002', requestNo: 'REQ-2026-0002', status: 'SAMPLING' }],
+      total: 1,
     });
 
     renderWithProviders(<RequestKanban />);
