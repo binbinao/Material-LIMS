@@ -5,6 +5,7 @@
  */
 
 import { logout as logoutRequest } from '@/services/requestService';
+import { clearDevIdentity } from '@/services/transport/devIdentity';
 
 // 退出状态管理
 let isLoggingOut = false;
@@ -45,7 +46,7 @@ export async function logout(): Promise<void> {
       // 添加退出前的清理工作
       const cleanupTasks = [
         // 清除开发用户标记
-        () => window.localStorage.removeItem('dev_user'),
+        () => clearDevIdentity(),
         // 清除其他可能的会话数据
         () => window.sessionStorage.clear(),
         // 清除临时存储
@@ -104,7 +105,7 @@ export async function silentLogout(): Promise<void> {
     }
     
     // 仅清理本地数据，不跳转
-    window.localStorage.removeItem('dev_user');
+    clearDevIdentity();
     window.sessionStorage.clear();
   }
 }
@@ -115,7 +116,7 @@ export async function silentLogout(): Promise<void> {
 export function forceLogout(): void {
   if (typeof window !== 'undefined') {
     // 快速清理
-    window.localStorage.removeItem('dev_user');
+    clearDevIdentity();
     window.sessionStorage.clear();
     
     // 立即跳转

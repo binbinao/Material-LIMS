@@ -3,6 +3,8 @@ import { UserOutlined, LockOutlined, LoginOutlined, ThunderboltOutlined } from '
 import { useState } from 'react';
 import { history, useModel } from '@umijs/max';
 import { login } from '@/services/requestService';
+import { apiRequest, unwrapEnvelope } from '@/services/transport';
+import { clearDevIdentity, setDevIdentity } from '@/services/transport/devIdentity';
 import { designTokens } from '@/theme';
 
 const { Title, Text, Paragraph } = Typography;
@@ -25,16 +27,19 @@ const Login: React.FC = () => {
   const handleLogin = async (values: { loginId: string; password: string }) => {
     setSubmitting(true);
     try {
-      const res = await login(values.loginId, values.password);
-      if (res?.code !== 200 || !res?.data?.user) {
-        message.error('Login failed: ' + (res?.message || 'no user'));
+      // R<T> unwrapping and non-200 handling belong to the transport seam.
+      const user = unwrapEnvelope<{ user: API.CurrentUser }>(
+        await login(values.loginId, values.password),
+      ).user;
+      if (!user) {
+        message.error('Login failed: no user');
         return;
       }
-      // Clear any stale dev_user from a prior quick-login session so
-      // the requestInterceptor (app.tsx) doesn't keep sending it.
-      window.localStorage.removeItem('dev_user');
-      await setInitialState((s: any) => ({ ...s, currentUser: res.data.user }));
-      message.success('Welcome, ' + res.data.user.displayName);
+      // Clear any stale dev marker from a prior quick-login session so
+      // the interceptor stops sending X-Dev-User. One shared interface.
+      clearDevIdentity();
+      await setInitialState((s: any) => ({ ...s, currentUser: user }));
+      message.success('Welcome, ' + user.displayName);
       const params = new URLSearchParams(window.location.search);
       const redirect = params.get('redirect') || '/';
       history.push(redirect);
@@ -54,17 +59,18 @@ const Login: React.FC = () => {
    */
   const handleDevLogin = async (values: { username: string }) => {
     try {
-      const me = await fetch('/api/v1/auth/me', {
-        headers: { 'X-Dev-User': values.username, 'Accept': 'application/json' },
-        credentials: 'include',
-      }).then((r) => r.json());
-      if (me?.code !== 200 || !me?.data?.id) {
-        message.error('Dev login failed: ' + (me?.message || 'no user'));
+      // The explicit alias travels through the same gated seam as every
+      // other request; apiRequest unwraps R<T> and normalizes auth errors.
+      const me = await apiRequest<API.CurrentUser>('/api/v1/auth/me', {
+        headers: { Accept: 'application/json', 'X-Dev-User': values.username },
+      });
+      if (!me?.id) {
+        message.error('Dev login failed: no user');
         return;
       }
-      window.localStorage.setItem('dev_user', values.username);
-      await setInitialState((s: any) => ({ ...s, currentUser: me.data }));
-      message.success('Logged in as ' + me.data.displayName);
+      setDevIdentity(values.username);
+      await setInitialState((s: any) => ({ ...s, currentUser: me }));
+      message.success('Logged in as ' + me.displayName);
       const params = new URLSearchParams(window.location.search);
       const redirect = params.get('redirect') || '/';
       history.push(redirect);
