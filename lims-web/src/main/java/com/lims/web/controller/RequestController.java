@@ -146,7 +146,7 @@ public class RequestController {
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     @AuditLog(module = "REQUEST", action = "ADVANCE_TO_APPROVING")
     public R<Void> advanceToApproving(@PathVariable String id) {
-        analysisTaskService.advanceToApproving(id);
+        requestCommandService.advanceToApproving(id);
         return R.ok();
     }
 

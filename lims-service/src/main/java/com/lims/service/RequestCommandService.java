@@ -136,6 +136,8 @@ public class RequestCommandService {
         request.setProcessInstanceId(processInstanceId);
         requestMapper.updateById(request);
 
+        verifyWorkflowConsistency(requestId, RequestStatus.SUBMITTED);
+
         log.info("Submitted request and started workflow: requestNo={}, processInstanceId={}",
                 request.getRequestNo(), processInstanceId);
     }
@@ -179,6 +181,8 @@ public class RequestCommandService {
             workflowService.completeTask((String) currentTask.get("taskId"), null, Map.of("decision", "assign"));
         }
 
+        verifyWorkflowConsistency(requestId, RequestStatus.ASSIGNED);
+
         log.info("Assigned request: requestNo={}", request.getRequestNo());
     }
 
@@ -209,6 +213,8 @@ public class RequestCommandService {
                     Map.of("decision", "reject", "rejectReason", reason != null ? reason : ""));
         }
 
+        // Reject branch ends the process; getCurrentStage() cannot distinguish REJECTED from COMPLETED,
+        // so no workflow postcondition here — the business status and role guards are the enforcement.
         log.info("Rejected request: requestNo={}, reason={}", request.getRequestNo(), reason);
     }
 
@@ -235,6 +241,8 @@ public class RequestCommandService {
                     Map.of("sampleReceived", true));
         }
 
+        verifyWorkflowConsistency(requestId, RequestStatus.SAMPLING);
+
         log.info("Sample received for request: requestNo={}", request.getRequestNo());
     }
 
@@ -259,6 +267,8 @@ public class RequestCommandService {
             workflowService.completeTask((String) currentTask.get("taskId"), currentUserId,
                     Map.of("reportCreated", true));
         }
+
+        verifyWorkflowConsistency(requestId, RequestStatus.REPORTING);
 
         log.info("Reporting phase started for request: requestNo={}", request.getRequestNo());
     }
@@ -299,7 +309,56 @@ public class RequestCommandService {
                     Map.of("decision", "approve"));
         }
 
+        verifyWorkflowConsistency(requestId, RequestStatus.COMPLETED);
+
         log.info("Request completed: requestNo={}", request.getRequestNo());
+    }
+
+    /**
+     * 经理/管理员将委托从 REPORTING 推进至 APPROVING（原 AnalysisTaskService 职责，归位到命令 interface）。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void advanceToApproving(String requestId) {
+        Request request = requestMapper.selectById(requestId);
+        if (request == null) {
+            throw new BusinessException(ErrorCode.DATA_NOT_FOUND);
+        }
+        if (!RequestStatus.REPORTING.getValue().equals(request.getStatus())) {
+            throw new BusinessException(ErrorCode.REQUEST_STATUS_INVALID,
+                    "Request must be REPORTING before it can be advanced to APPROVING (current="
+                            + request.getStatus() + ")");
+        }
+        requireRequestRole("MANAGER", "ADMIN");
+
+        request.setStatus(RequestStatus.APPROVING.getValue());
+        requestMapper.updateById(request);
+
+        verifyWorkflowConsistency(requestId, RequestStatus.APPROVING);
+
+        log.info("Advanced request to APPROVING: requestId={}", requestId);
+    }
+
+    /**
+     * 转移后一致性后置条件：Flowable 进程阶段必须与业务状态一致。
+     */
+    private void verifyWorkflowConsistency(String requestId, RequestStatus expectedStatus) {
+        String mismatch = workflowService.verifyConsistency(requestId, toStage(expectedStatus));
+        if (mismatch != null) {
+            throw new BusinessException(ErrorCode.REQUEST_STATUS_INVALID, mismatch);
+        }
+    }
+
+    /**
+     * 业务状态 → 期望的进程阶段。业务 vocabulary 留在命令 module，adapter 不感知业务状态字符串。
+     */
+    private WorkflowService.ProcessStage toStage(RequestStatus status) {
+        return switch (status) {
+            case DRAFT, SUBMITTED -> WorkflowService.ProcessStage.ASSIGN;
+            case ASSIGNED -> WorkflowService.ProcessStage.SAMPLING;
+            case SAMPLING -> WorkflowService.ProcessStage.REPORTING;
+            case REPORTING, APPROVING -> WorkflowService.ProcessStage.APPROVING;
+            case COMPLETED, REJECTED -> WorkflowService.ProcessStage.COMPLETED;
+        };
     }
 
     /**

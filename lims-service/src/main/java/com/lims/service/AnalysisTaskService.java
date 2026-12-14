@@ -6,10 +6,7 @@ import com.lims.common.exception.ErrorCode;
 import com.lims.common.security.JwtTokenProvider;
 import com.lims.common.security.SecurityUtils;
 import com.lims.dao.mapper.AnalysisTaskMapper;
-import com.lims.dao.mapper.RequestMapper;
 import com.lims.model.entity.AnalysisTask;
-import com.lims.model.entity.Request;
-import com.lims.model.enums.RequestStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -34,7 +31,6 @@ import java.util.List;
 public class AnalysisTaskService {
 
     private final AnalysisTaskMapper analysisTaskMapper;
-    private final RequestMapper requestMapper;
 
     /**
      * 更新分析任务状态，包含权限校验、状态转换和自动推进逻辑。
@@ -104,33 +100,4 @@ public class AnalysisTaskService {
                         .orderByAsc(AnalysisTask::getSortOrder));
     }
 
-    /**
-     * 经理/管理员将委托从 REPORTING 推进至 APPROVING。
-     * <p>
-     * Issue #75: 此方法从 updateAnalysisTask 中拆出，使工程师完成最后
-     * 一个任务不再触发需要经理角色的状态推进，避免事务回滚。
-     *
-     * @param requestId 委托 ID
-     */
-    @Transactional(rollbackFor = Exception.class)
-    public void advanceToApproving(String requestId) {
-        Request request = requestMapper.selectById(requestId);
-        if (request == null) {
-            throw new BusinessException(ErrorCode.DATA_NOT_FOUND);
-        }
-        if (!RequestStatus.REPORTING.getValue().equals(request.getStatus())) {
-            throw new BusinessException(ErrorCode.REQUEST_STATUS_INVALID,
-                    "Request must be REPORTING before it can be advanced to APPROVING (current="
-                            + request.getStatus() + ")");
-        }
-        JwtTokenProvider.AuthPrincipal principal = SecurityUtils.getCurrentPrincipal();
-        if (principal == null
-                || (!principal.hasRole("ADMIN") && !principal.hasRole("MANAGER"))) {
-            throw new BusinessException(ErrorCode.ACCESS_DENIED,
-                    "Only MANAGER/ADMIN may advance a request to APPROVING");
-        }
-        request.setStatus(RequestStatus.APPROVING.getValue());
-        requestMapper.updateById(request);
-        log.info("Advanced request to APPROVING: requestId={}", requestId);
-    }
 }
