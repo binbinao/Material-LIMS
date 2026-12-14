@@ -2,7 +2,7 @@ import React from 'react';
 import { screen, waitFor } from '@testing-library/react';
 import enUS from '@/locales/en-US';
 import zhCN from '@/locales/zh-CN';
-import { getRequests } from '@/services/requestService';
+import { listRequests } from '@/services/commands/request';
 import { renderWithProviders } from '@/tests/helpers/render';
 import RequestList from '../index';
 
@@ -30,7 +30,7 @@ function columnHeaders() {
 describe('RequestList column headers locale switching', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (getRequests as jest.Mock).mockResolvedValue({ code: 200, data: { records: [], total: 0 } });
+    (listRequests as jest.Mock).mockResolvedValue({ records: [], total: 0 });
   });
 
   it('中文环境下委托列表列名全部本地化', async () => {

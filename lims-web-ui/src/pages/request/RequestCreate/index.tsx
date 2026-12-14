@@ -20,23 +20,76 @@ import { history, useIntl } from '@umijs/max';
 import {
   getBrands,
   getRequestTypes,
-  createRequest,
   searchParts,
   searchSuppliers,
   getAnalysisItemCascade,
 } from '@/services/requestService';
+import { createRequest } from '@/services/commands/request';
 
 const { TextArea } = Input;
 const { Text } = Typography;
+
+interface CascadeItem {
+  id?: string;
+  name?: string;
+  cost?: number;
+  unitPrice?: number;
+  unit?: string;
+  testStandards?: string;
+}
+
+interface CascadeType {
+  id?: string;
+  name?: string;
+  items?: CascadeItem[];
+}
+
+interface CascadeGroup {
+  id?: string;
+  name?: string;
+  types?: CascadeType[];
+}
+
+interface CascadeOption {
+  label: string;
+  value?: string;
+  children?: CascadeOption[];
+  item?: CascadeItem;
+}
+
+interface PartOption {
+  partNumber?: string;
+  partName?: string;
+  eco?: string;
+}
+
+interface SupplierOption {
+  code?: string;
+  name?: string;
+}
+
+interface RequestFormValues {
+  brandId: string;
+  typeId: string;
+  requestReason: string;
+  priority?: string;
+  realRequesterName?: string;
+  partNumber?: string;
+  partName?: string;
+  eco?: string;
+  supplierCode?: string;
+  supplierName?: string;
+  analysisItems?: string[][];
+}
 
 const RequestCreate: React.FC = () => {
   const [form] = Form.useForm();
   const intl = useIntl();
   const [isProxy, setIsProxy] = useState(false);
-  const [selectedItems, setSelectedItems] = useState<any[]>([]);
-  const [cascadeData, setCascadeData] = useState<any[]>([]);
-  const [partsOptions, setPartsOptions] = useState<any[]>([]);
-  const [supplierOptions, setSupplierOptions] = useState<any[]>([]);
+  const [selectedItems, setSelectedItems] = useState<CascadeItem[]>([]);
+  const [cascadeData, setCascadeData] = useState<CascadeOption[]>([]);
+  const [partsOptions, setPartsOptions] = useState<Array<{ label: string; value?: string; data: PartOption }>>([]);
+  const [supplierOptions, setSupplierOptions] = useState<Array<{ label: string; value?: string; data: SupplierOption }>>([]);
   const [partSearchLoading, setPartSearchLoading] = useState(false);
   const [supplierSearchLoading, setSupplierSearchLoading] = useState(false);
 
@@ -61,21 +114,20 @@ const RequestCreate: React.FC = () => {
     });
   }, []);
 
-  const formatCascadeData = (data: any[]) => {
-    return data.map((group: any) => ({
-      label: group.name,
+  const formatCascadeData = (data: CascadeGroup[]): CascadeOption[] =>
+    data.map((group) => ({
+      label: group.name ?? '',
       value: group.id,
-      children: (group.types || []).map((type: any) => ({
-        label: type.name,
+      children: (group.types ?? []).map((type) => ({
+        label: type.name ?? '',
         value: type.id,
-        children: (type.items || []).map((item: any) => ({
+        children: (type.items ?? []).map((item) => ({
           label: `${item.name} (${item.cost || '-'})`,
           value: item.id,
           item,
         })),
       })),
     }));
-  };
 
   // Search parts
   const handlePartSearch = async (value: string) => {
@@ -84,7 +136,7 @@ const RequestCreate: React.FC = () => {
     try {
       const res = await searchParts(value);
       setPartsOptions(
-        (res?.data ?? []).map((p: any) => ({
+        ((res?.data ?? []) as PartOption[]).map((p) => ({
           label: `${p.partNumber} - ${p.partName}`,
           value: p.partNumber,
           data: p,
@@ -96,11 +148,13 @@ const RequestCreate: React.FC = () => {
   };
 
   // Handle part selection
-  const handlePartSelect = (value: string, option: any) => {
+  const handlePartSelect = (_value: string, option: unknown) => {
+    const part = (option as { data?: PartOption }).data;
+    if (!part) return;
     form.setFieldsValue({
-      partNumber: option.data.partNumber,
-      partName: option.data.partName,
-      eco: option.data.eco,
+      partNumber: part.partNumber,
+      partName: part.partName,
+      eco: part.eco,
     });
   };
 
@@ -111,7 +165,7 @@ const RequestCreate: React.FC = () => {
     try {
       const res = await searchSuppliers(value);
       setSupplierOptions(
-        (res?.data ?? []).map((s: any) => ({
+        ((res?.data ?? []) as SupplierOption[]).map((s) => ({
           label: `${s.code} - ${s.name}`,
           value: s.code,
           data: s,
@@ -122,10 +176,12 @@ const RequestCreate: React.FC = () => {
     }
   };
 
-  const handleSupplierSelect = (value: string, option: any) => {
+  const handleSupplierSelect = (_value: string, option: unknown) => {
+    const supplier = (option as { data?: SupplierOption }).data;
+    if (!supplier) return;
     form.setFieldsValue({
-      supplierCode: option.data.code,
-      supplierName: option.data.name,
+      supplierCode: supplier.code,
+      supplierName: supplier.name,
     });
   };
 
@@ -139,12 +195,12 @@ const RequestCreate: React.FC = () => {
         const item = type?.children?.find((i) => i.value === v[2]);
         return item?.item;
       })
-      .filter(Boolean);
+      .filter((item): item is CascadeItem => !!item);
     setSelectedItems(items);
   };
 
   // Submit
-  const handleSubmit = async (values: any) => {
+  const handleSubmit = async (values: RequestFormValues) => {
     const analysisItemIds = (values.analysisItems ?? [])
       .filter((v: string[]) => v.length === 3)
       .map((v: string[]) => v[2]);
@@ -169,24 +225,18 @@ const RequestCreate: React.FC = () => {
         analysisItemIds,
         proxyRequest: isProxy,
       };
-      const res = await createRequest(data);
-      if (res?.code !== 200) {
-        message.error(res?.message || intl.formatMessage({ id: 'request.create.error.failed' }));
-        return;
-      }
+      await createRequest(data);
       message.success(intl.formatMessage({ id: 'request.create.success' }));
       history.push('/request/list');
-    } catch (err: any) {
+    } catch (err: unknown) {
       const errMsg =
-        err?.response?.data?.message ||
-        err?.data?.message ||
-        err?.message ||
+        (err instanceof Error && err.message) ||
         intl.formatMessage({ id: 'request.create.error.failed' });
       message.error(errMsg);
     }
   };
 
-  const totalCost = selectedItems.reduce((sum: number, item: any) => sum + (item?.cost || 0), 0);
+  const totalCost = selectedItems.reduce((sum, item) => sum + (item.cost || 0), 0);
 
   return (
     <PageContainer title={intl.formatMessage({ id: 'menu.request.create' })}>
@@ -199,7 +249,7 @@ const RequestCreate: React.FC = () => {
                   showSearch
                   placeholder={intl.formatMessage({ id: 'common.search' })}
                   optionFilterProp="label"
-                  options={brands.map((b: any) => ({ label: b.name, value: b.id }))}
+                  options={brands.map((b: API.Brand) => ({ label: b.name, value: b.id }))}
                 />
               </Form.Item>
             </Col>
@@ -210,7 +260,7 @@ const RequestCreate: React.FC = () => {
                   loading={requestTypesLoading}
                   placeholder={intl.formatMessage({ id: 'common.search' })}
                   optionFilterProp="label"
-                  options={requestTypes.map((t: any) => ({
+                  options={requestTypes.map((t: API.RequestType) => ({
                     label: t.taskDurationDays != null ? `${t.name} (${t.taskDurationDays}d)` : t.name,
                     value: t.id,
                   }))}

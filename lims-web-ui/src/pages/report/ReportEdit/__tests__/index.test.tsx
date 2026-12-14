@@ -15,7 +15,7 @@ jest.mock('@umijs/max', () => ({
 jest.mock('ahooks', () => ({
   useRequest: jest.fn(),
 }));
-jest.mock('@/services/requestService', () => ({
+jest.mock('@/services/commands/report', () => ({
   getReportEditUrl: jest.fn(),
   getReport: jest.fn(),
 }));
@@ -26,8 +26,8 @@ describe('<ReportEdit />', () => {
   it('renders empty-state when editUrl is null', () => {
     (useParams as unknown as MockFn).mockReturnValue({ id: 'rpt-1' });
     (useRequest as unknown as MockFn)
-      .mockReturnValueOnce({ data: { data: {} } })             // getReport
-      .mockReturnValueOnce({ data: { data: null }, loading: false }); // getReportEditUrl
+      .mockReturnValueOnce({ data: {} })                   // getReport
+      .mockReturnValueOnce({ data: null, loading: false }); // getReportEditUrl
     render(<ReportEdit />);
     expect(screen.getByText('report.edit.unavailable')).toBeInTheDocument();
   });
@@ -36,8 +36,8 @@ describe('<ReportEdit />', () => {
     (useParams as unknown as MockFn).mockReturnValue({ id: 'rpt-2' });
     const mockUrl = 'https://example.invalid/mock-sharepoint/rpt-2?action=edit';
     (useRequest as unknown as MockFn)
-      .mockReturnValueOnce({ data: { data: { versionNumber: 'V1.0' } } })
-      .mockReturnValueOnce({ data: { data: mockUrl }, loading: false });
+      .mockReturnValueOnce({ data: { versionNumber: 'V1.0' } })
+      .mockReturnValueOnce({ data: mockUrl, loading: false });
     render(<ReportEdit />);
     expect(screen.getByTitle('report.edit.title')).toHaveAttribute('src', mockUrl);
     expect(screen.getByText('report.edit.mockHint')).toBeInTheDocument();

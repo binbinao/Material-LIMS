@@ -1,12 +1,12 @@
-import type { ProColumns } from '@ant-design/pro-components';
+import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { ProTable } from '@ant-design/pro-components';
-import { Tag, Button, App } from 'antd';
+import { Tag, App } from 'antd';
 import { useRef } from 'react';
 import { history } from '@umijs/max';
-import { getReports } from '@/services/requestService';
+import { listReports } from '@/services/commands/report';
 
 const ReportArchive: React.FC = () => {
-  const actionRef = useRef<any>();
+  const actionRef = useRef<ActionType>();
   const { message } = App.useApp();
 
   const columns: ProColumns<API.Report>[] = [
@@ -35,15 +35,15 @@ const ReportArchive: React.FC = () => {
       actionRef={actionRef}
       request={async (params) => {
         try {
-          const result = await getReports({
+          const result = await listReports({
             page: params.current,
             size: params.pageSize,
             status: 'APPROVED',
           });
           return {
-            data: result?.data?.records ?? [],
-            total: result?.data?.total ?? 0,
-            success: result?.code === 200,
+            data: result.records,
+            total: result.total,
+            success: true,
           };
         } catch {
           message.error('Failed to load archived reports');

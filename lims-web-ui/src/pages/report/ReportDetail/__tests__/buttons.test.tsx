@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getReport, submitReport } from '@/services/requestService';
+import { getReport, submitReport } from '@/services/commands/report';
 import { useParams } from '@umijs/max';
 import { renderWithProviders } from '@/tests/helpers/render';
 import ReportDetail from '../index';
@@ -10,16 +10,13 @@ describe('ReportDetail buttons', () => {
     jest.clearAllMocks();
     (useParams as jest.Mock).mockReturnValue({ id: 'rep-001' });
     (getReport as jest.Mock).mockResolvedValue({
-      code: 200,
-      data: {
-        id: 'rep-001',
-        requestId: 'req-001',
-        status: 'DRAFT',
-        versionNumber: 'V1.0',
-        authorId: 'user-001',
-      },
+      id: 'rep-001',
+      requestId: 'req-001',
+      status: 'DRAFT',
+      versionNumber: 'V1.0',
+      authorId: 'user-001',
     });
-    (submitReport as jest.Mock).mockResolvedValue({ code: 200 });
+    (submitReport as jest.Mock).mockResolvedValue(undefined);
   });
 
   it('shows Submit button for DRAFT and calls submitReport', async () => {

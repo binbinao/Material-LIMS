@@ -2,7 +2,7 @@ import { PageContainer } from '@ant-design/pro-components';
 import { Card, Col, Row, Tag, Typography, Badge, Empty, Spin } from 'antd';
 import { useRequest } from 'ahooks';
 import { history, useIntl } from '@umijs/max';
-import { getRequests } from '@/services/requestService';
+import { listRequests } from '@/services/commands/request';
 import {
   formatStatusLabel,
   getRequestStatusDefinition,
@@ -14,9 +14,9 @@ const { Text } = Typography;
 
 const RequestKanban: React.FC = () => {
   const intl = useIntl();
-  const { data, loading } = useRequest(() => getRequests({ page: 0, size: 200 }));
+  const { data, loading } = useRequest(() => listRequests({ page: 0, size: 200 }));
 
-  const requests = data?.data?.records ?? [];
+  const requests = data?.records ?? [];
 
   const getDueDateColor = (dueDate: string) => {
     if (!dueDate) return 'default';
@@ -36,7 +36,7 @@ const RequestKanban: React.FC = () => {
           {requestStatusCodes.map((key) => {
             const status = getRequestStatusDefinition(key);
             const statusLabel = formatStatusLabel(intl, status);
-            const items = requests.filter((r: any) => r.status === key);
+            const items = requests.filter((r: API.Request) => r.status === key);
             return (
               <Col flex="220px" key={key}>
                 <div style={{ marginBottom: 8 }}>
@@ -48,7 +48,7 @@ const RequestKanban: React.FC = () => {
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {items.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />}
-                  {items.map((req: any) => (
+                  {items.map((req: API.Request) => (
                     <Card
                       key={req.id}
                       size="small"

@@ -4,8 +4,8 @@ import {
   getBrands,
   getRequestTypes,
   getAnalysisItemCascade,
-  createRequest,
 } from '@/services/requestService';
+import { createRequest } from '@/services/commands/request';
 import { mockHistory } from '@/tests/setup';
 import { renderWithProviders } from '@/tests/helpers/render';
 import RequestCreate from '../index';

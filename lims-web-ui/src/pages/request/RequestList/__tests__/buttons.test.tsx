@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getRequests } from '@/services/requestService';
+import { listRequests } from '@/services/commands/request';
 import { mockHistory } from '@/tests/setup';
 import { renderWithProviders } from '@/tests/helpers/render';
 import RequestList from '../index';
@@ -8,9 +8,9 @@ import RequestList from '../index';
 describe('RequestList buttons', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (getRequests as jest.Mock).mockResolvedValue({
-      code: 200,
-      data: { records: [{ id: 'req-001', requestNo: 'REQ-2026-0001', status: 'DRAFT', priority: 'NORMAL' }], total: 1 },
+    (listRequests as jest.Mock).mockResolvedValue({
+      records: [{ id: 'req-001', requestNo: 'REQ-2026-0001', status: 'DRAFT', priority: 'NORMAL' }],
+      total: 1,
     });
   });
 
@@ -23,12 +23,9 @@ describe('RequestList buttons', () => {
   });
 
   it('shows localized request status instead of the raw enum', async () => {
-    (getRequests as jest.Mock).mockResolvedValue({
-      code: 200,
-      data: {
-        records: [{ id: 'req-002', requestNo: 'REQ-2026-0002', status: 'SAMPLING' }],
-        total: 1,
-      },
+    (listRequests as jest.Mock).mockResolvedValue({
+      records: [{ id: 'req-002', requestNo: 'REQ-2026-0002', status: 'SAMPLING' }],
+      total: 1,
     });
 
     renderWithProviders(<RequestList />);
