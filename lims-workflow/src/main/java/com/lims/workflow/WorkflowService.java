@@ -167,17 +167,16 @@ public class WorkflowService {
      *
      * @return null = 一致；非 null = 不一致描述
      */
-    public String verifyConsistency(String requestId, String businessStatus) {
+    public String verifyConsistency(String requestId, ProcessStage expectedStage) {
         ProcessStage flowableStage = getCurrentStage(requestId);
         if (flowableStage == null) {
             return "Flowable 进程查询失败";
         }
 
-        ProcessStage expected = mapBusinessStatusToStage(businessStatus);
-        if (expected != flowableStage) {
+        if (expectedStage != flowableStage) {
             return String.format(
-                    "状态不一致：Flowable 进程在 [%s] 阶段，但业务状态为 [%s]（期望 [%s]）",
-                    flowableStage, businessStatus, expected);
+                    "状态不一致：Flowable 进程在 [%s] 阶段，期望 [%s]",
+                    flowableStage, expectedStage);
         }
         return null; // 一致
     }
@@ -212,18 +211,4 @@ public class WorkflowService {
         };
     }
 
-    /**
-     * 将业务状态码映射为期望的 BPMN 阶段。
-     */
-    private ProcessStage mapBusinessStatusToStage(String businessStatus) {
-        return switch (businessStatus) {
-            case "DRAFT", "SUBMITTED" -> ProcessStage.ASSIGN;
-            case "ASSIGNED" -> ProcessStage.SAMPLING;
-            case "SAMPLING" -> ProcessStage.REPORTING;
-            case "REPORTING" -> ProcessStage.APPROVING;
-            case "APPROVING" -> ProcessStage.APPROVING;
-            case "COMPLETED", "REJECTED" -> ProcessStage.COMPLETED;
-            default -> ProcessStage.UNKNOWN;
-        };
-    }
 }
