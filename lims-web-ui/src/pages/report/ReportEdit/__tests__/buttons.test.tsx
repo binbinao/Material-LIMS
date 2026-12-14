@@ -1,4 +1,4 @@
-import { getReport, getReportEditUrl } from '@/services/commands/report';
+import { getReport, getReportCapabilities } from '@/services/commands/report';
 import { mockHistory } from '@/tests/setup';
 import { renderWithProviders } from '@/tests/helpers/render';
 import ReportEdit from '../index';
@@ -6,7 +6,11 @@ import ReportEdit from '../index';
 describe('ReportEdit navigation', () => {
   beforeEach(() => {
     (getReport as jest.Mock).mockResolvedValue({ id: 'rep-001', versionNumber: 'V1.0' });
-    (getReportEditUrl as jest.Mock).mockResolvedValue('https://office.com/edit');
+    (getReportCapabilities as jest.Mock).mockResolvedValue({
+      allowedActions: [],
+      reasons: {},
+      editCapability: { enabled: true, editUrl: 'https://office.com/edit' },
+    });
   });
 
   it('renders page with back navigation handler configured', () => {

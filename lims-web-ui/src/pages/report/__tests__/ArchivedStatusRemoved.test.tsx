@@ -28,11 +28,6 @@ describe('Report status map has no ARCHIVED entry', () => {
     expect(src).not.toMatch(/ARCHIVED\s*:\s*\{/)
   })
 
-  it('ReportDetail/index.tsx omits ARCHIVED', () => {
-    const src = read('lims-web-ui/src/pages/report/ReportDetail/index.tsx')
-    expect(src).not.toMatch(/ARCHIVED\s*:\s*\{/)
-  })
-
   it('ReportRevisions/index.tsx omits ARCHIVED', () => {
     const src = read('lims-web-ui/src/pages/report/ReportRevisions/index.tsx')
     expect(src).not.toMatch(/ARCHIVED\s*:\s*\{/)

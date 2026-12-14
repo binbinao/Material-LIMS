@@ -6,6 +6,7 @@ import {
   submitReport,
   reviseReport,
   listReportRevisions,
+  getReportCapabilities,
   getReportEditUrl,
   getReportSampleWordUrl,
   syncReportFromSharePoint,
@@ -81,6 +82,18 @@ describe('Report typed commands', () => {
         body: JSON.stringify({ revisionNote: 'corrected' }),
       }),
     );
+  });
+
+  it('gets one Report capability result, including the Publication edit entry', async () => {
+    const capability: API.ReportCapability = {
+      allowedActions: ['SUBMIT'],
+      reasons: { APPROVE: 'FOUR_EYES' },
+      editCapability: { enabled: true, editUrl: 'https://editor.example.test/report-1' },
+    };
+    apiRequestMock.mockResolvedValue(capability);
+
+    await expect(getReportCapabilities('rep-1')).resolves.toEqual(capability);
+    expect(apiRequestMock).toHaveBeenCalledWith('/api/v1/reports/rep-1/capabilities');
   });
 
   it('returns revisions as a typed array and the edit URL as a string', async () => {

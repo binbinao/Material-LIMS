@@ -207,7 +207,15 @@ export default {
   'report.edit.unavailable': '当前环境未配置 SharePoint 在线编辑。',
   'report.edit.mockHint': '演示预览 — 编辑内容不会持久化到真实的 Microsoft 365 租户。',
   'report.detail.onlineEdit': '在线编辑',
+  'report.detail.revise': '修订',
   'report.detail.sharepointUnavailable': '此报告未配置 SharePoint 在线编辑。',
+  'report.capability.unavailable': '不可执行的操作',
+  'report.capability.reason.ROLE_REQUIRED': '当前角色无权执行此操作。',
+  'report.capability.reason.NOT_AUTHOR': '只有报告作者可以执行此操作。',
+  'report.capability.reason.FOUR_EYES': '作者不能审核自己编写的报告。',
+  'report.capability.reason.STATUS_NOT_SUBMITTABLE': '当前报告状态不允许提交。',
+  'report.capability.reason.STATUS_NOT_REVIEWABLE': '当前报告状态不允许审核。',
+  'report.capability.reason.STATUS_NOT_APPROVED': '只有已批准的报告可以修订。',
 
   // Equipment extra
   'equipment.status.title': '设备状态',

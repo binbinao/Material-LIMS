@@ -207,7 +207,15 @@ export default {
   'report.edit.unavailable': 'SharePoint online edit is not configured in this environment.',
   'report.edit.mockHint': 'Demo preview — your edits are not persisted to a real Microsoft 365 tenant.',
   'report.detail.onlineEdit': 'Online Edit',
+  'report.detail.revise': 'Revise',
   'report.detail.sharepointUnavailable': 'SharePoint online edit is not configured for this report.',
+  'report.capability.unavailable': 'Unavailable actions',
+  'report.capability.reason.ROLE_REQUIRED': 'Your role does not allow this action.',
+  'report.capability.reason.NOT_AUTHOR': 'Only the author can perform this action.',
+  'report.capability.reason.FOUR_EYES': 'The author cannot review their own Report.',
+  'report.capability.reason.STATUS_NOT_SUBMITTABLE': 'This Report status does not allow submission.',
+  'report.capability.reason.STATUS_NOT_REVIEWABLE': 'This Report status does not allow review.',
+  'report.capability.reason.STATUS_NOT_APPROVED': 'Only an approved Report can be revised.',
 
   // Equipment extra
   'equipment.status.title': 'Equipment Status',

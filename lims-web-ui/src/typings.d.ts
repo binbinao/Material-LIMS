@@ -88,6 +88,26 @@ declare namespace API {
     updatedAt: string;
   }
 
+  type ReportAction = 'SUBMIT' | 'APPROVE' | 'REJECT' | 'REVISE';
+
+  type ReportActionReason =
+    | 'ROLE_REQUIRED'
+    | 'NOT_AUTHOR'
+    | 'FOUR_EYES'
+    | 'STATUS_NOT_SUBMITTABLE'
+    | 'STATUS_NOT_REVIEWABLE'
+    | 'STATUS_NOT_APPROVED';
+
+  /** The single server result a Report page renders; it computes no rules. */
+  interface ReportCapability {
+    allowedActions: ReportAction[];
+    reasons: Partial<Record<ReportAction, ReportActionReason>>;
+    editCapability: {
+      enabled: boolean;
+      editUrl?: string | null;
+    };
+  }
+
   interface RequestType {
     id?: string;
     name: string;

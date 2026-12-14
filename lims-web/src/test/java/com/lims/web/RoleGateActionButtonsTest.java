@@ -13,12 +13,8 @@ class RoleGateActionButtonsTest {
                 "RequestDetail must call useAccess() to gate action buttons by role.");
     }
 
-    @Test
-    void reportDetailUsesAccessForActionButtons() throws Exception {
-        String content = read("lims-web-ui/src/pages/report/ReportDetail/index.tsx");
-        assertTrue(content.contains("useAccess()"),
-                "ReportDetail must call useAccess() to gate action buttons by role.");
-    }
+    // ReportDetail now gates action buttons with the server Report capability;
+    // its behavior is covered by ReportDetail/__tests__/capabilities.test.tsx.
 
     private static String read(String rel) throws Exception {
         Path userDir = Path.of(System.getProperty("user.dir")).toAbsolutePath();

@@ -216,6 +216,11 @@ jest.mock('@/services/commands/report', () => {
     rejectReport: voidCommand(),
     reviseReport: single(),
     listReportRevisions: jest.fn(() => Promise.resolve([])),
+    getReportCapabilities: jest.fn(() => Promise.resolve({
+      allowedActions: [],
+      reasons: {},
+      editCapability: { enabled: false, editUrl: null },
+    })),
     getReportEditUrl: jest.fn(() => Promise.resolve(null)),
     getReportSampleWordUrl: (id: string) =>
       `/api/v1/reports/${id}/sample-word`,

@@ -58,7 +58,12 @@ export function listReportRevisions(id: string): Promise<API.Report[]> {
   return apiRequest<API.Report[]>(`${BASE}/${id}/revisions`);
 }
 
-/** Publication capability: the edit entry, already unwrapped from R<String>. */
+/** The one capability result a Report page renders: actions, reasons and edit entry. */
+export function getReportCapabilities(id: string): Promise<API.ReportCapability> {
+  return apiRequest<API.ReportCapability>(`${BASE}/${id}/capabilities`);
+}
+
+/** Legacy Publication edit-URL command, kept for existing clients. */
 export function getReportEditUrl(id: string): Promise<string> {
   return apiRequest<string>(`${BASE}/${id}/edit-url`);
 }
