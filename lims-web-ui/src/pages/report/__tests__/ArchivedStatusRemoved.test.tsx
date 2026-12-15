@@ -35,7 +35,9 @@ describe('Report status options exclude ARCHIVED', () => {
 
     await waitFor(() => expect(screen.getByText('rep-001...')).toBeInTheDocument());
 
-    await user.click(screen.getByText('Expand'));
+    // UI design final leaves antd locale to Umi; under Jest the collapse
+    // toggle may use the zh-CN label, so accept either locale.
+    await user.click(screen.queryByText('Expand') ?? screen.getByText('展开'));
 
     const statusFilter = screen.getByRole('combobox', { name: 'Status' });
     await user.click(statusFilter);

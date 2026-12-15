@@ -3,8 +3,10 @@ import { Card, Row, Col, Statistic, Table } from 'antd';
 import ReactECharts from 'echarts-for-react';
 import { useRequest } from 'ahooks';
 import { useMemo } from 'react';
-import { useIntl } from '@umijs/max';
+import { history, useIntl } from '@umijs/max';
+import { EmptyState, LoadingState } from '@/components/AsyncState';
 import { getCostStats } from '@/services/requestService';
+import { designTokens } from '@/theme';
 
 const toNumber = (value: unknown): number => {
   const n = Number(value);
@@ -13,12 +15,13 @@ const toNumber = (value: unknown): number => {
 
 const CostDashboard: React.FC = () => {
   const intl = useIntl();
-  const { data } = useRequest(() => getCostStats());
+  const { data, loading } = useRequest(() => getCostStats());
 
   const payload = data?.data;
   const totalCost = toNumber(payload?.totalCost);
   const requestCount = toNumber(payload?.requestCount);
   const costByBrand = (payload?.costByBrand ?? payload?.data ?? {}) as Record<string, unknown>;
+  const hasData = Boolean(payload && (totalCost > 0 || requestCount > 0 || Object.keys(costByBrand).length > 0));
 
   const breakdown = useMemo(
     () =>
@@ -31,13 +34,14 @@ const CostDashboard: React.FC = () => {
 
   const barOption = useMemo(
     () => ({
+      color: [designTokens.color.accent],
       tooltip: { trigger: 'axis', formatter: '{b}: ¥{c}' },
       xAxis: { type: 'category', data: breakdown.map((item) => item.brand) },
       yAxis: { type: 'value', axisLabel: { formatter: '¥{value}' } },
       series: [{
         type: 'bar',
         data: breakdown.map((item) => item.cost),
-        itemStyle: { color: '#722ed1', borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: designTokens.color.accent, borderRadius: [4, 4, 0, 0] },
       }],
     }),
     [breakdown],
@@ -56,31 +60,65 @@ const CostDashboard: React.FC = () => {
     { title: intl.formatMessage({ id: 'dashboard.avgCostPerRequest' }), dataIndex: 'percentage', render: (v: string) => `${v}%` },
   ];
 
+  const loadingCards = Array.from({ length: 3 }, (_, index) => (
+    <Col xs={24} sm={12} md={8} key={index}>
+      <Card><LoadingState /></Card>
+    </Col>
+  ));
+
   return (
     <PageContainer title={intl.formatMessage({ id: 'dashboard.costDashboard' })}>
       <Row gutter={[16, 16]}>
-        <Col span={8}>
-          <Card><Statistic title={intl.formatMessage({ id: 'dashboard.totalCost' })} value={totalCost} precision={2} prefix="¥" valueStyle={{ color: '#722ed1' }} /></Card>
-        </Col>
-        <Col span={8}>
-          <Card><Statistic title={intl.formatMessage({ id: 'dashboard.totalRequests' })} value={requestCount} /></Card>
-        </Col>
-        <Col span={8}>
-          <Card><Statistic title={intl.formatMessage({ id: 'dashboard.avgCostPerRequest' })} value={requestCount > 0 ? totalCost / requestCount : 0} precision={2} prefix="¥" /></Card>
-        </Col>
+        {loading ? (
+          loadingCards
+        ) : hasData ? (
+          <>
+            <Col xs={24} sm={12} md={8}>
+              <Card><Statistic title={intl.formatMessage({ id: 'dashboard.totalCost' })} value={totalCost} precision={2} prefix="¥" valueStyle={{ color: designTokens.color.accent }} /></Card>
+            </Col>
+            <Col xs={24} sm={12} md={8}>
+              <Card><Statistic title={intl.formatMessage({ id: 'dashboard.totalRequests' })} value={requestCount} /></Card>
+            </Col>
+            <Col xs={24} sm={12} md={8}>
+              <Card><Statistic title={intl.formatMessage({ id: 'dashboard.avgCostPerRequest' })} value={requestCount > 0 ? totalCost / requestCount : 0} precision={2} prefix="¥" /></Card>
+            </Col>
+          </>
+        ) : (
+          <Col xs={24}>
+            <Card>
+              <EmptyState
+                description={intl.formatMessage({ id: 'dashboard.costNoDataHint' })}
+                actionText={intl.formatMessage({ id: 'dashboard.viewRequests' })}
+                onAction={() => history.push('/request/list')}
+              />
+            </Card>
+          </Col>
+        )}
       </Row>
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-        <Col span={14}>
-          <Card title={intl.formatMessage({ id: 'dashboard.costByBrand' })}>
-            <ReactECharts option={barOption} notMerge style={{ height: 350 }} />
-          </Card>
-        </Col>
-        <Col span={10}>
-          <Card title={intl.formatMessage({ id: 'dashboard.costBreakdown' })}>
-            <Table dataSource={tableData} columns={columns} pagination={false} size="small" />
-          </Card>
-        </Col>
-      </Row>
+      {hasData && (
+        <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+          <Col xs={24} md={14}>
+            <Card title={intl.formatMessage({ id: 'dashboard.costByBrand' })}>
+              {loading ? <LoadingState /> : <ReactECharts option={barOption} notMerge style={{ height: 350 }} />}
+            </Card>
+          </Col>
+          <Col xs={24} md={10}>
+            <Card title={intl.formatMessage({ id: 'dashboard.costBreakdown' })}>
+              {loading ? (
+                <LoadingState />
+              ) : (
+                <Table
+                  dataSource={tableData}
+                  columns={columns}
+                  pagination={false}
+                  size="small"
+                  scroll={{ x: 720 }}
+                />
+              )}
+            </Card>
+          </Col>
+        </Row>
+      )}
     </PageContainer>
   );
 };

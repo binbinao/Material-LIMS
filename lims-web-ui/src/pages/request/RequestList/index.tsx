@@ -1,29 +1,23 @@
-import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
-import { Button, Tag, App } from 'antd';
+import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
+import { Button, Tag, App, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useRef } from 'react';
 import { history, useIntl } from '@umijs/max';
 import { listRequests } from '@/services/commands/request';
 import {
   formatStatusLabel,
+  getRequestPriorityDefinition,
   getRequestStatusDefinition,
+  requestPriorityCodes,
   requestStatusCodes,
 } from '@/theme/status';
-
-const priorityColorMap: Record<string, string> = {
-  LOW: 'default',
-  NORMAL: 'blue',
-  HIGH: 'orange',
-  URGENT: 'red',
-};
 
 const RequestList: React.FC = () => {
   const actionRef = useRef<ActionType>();
   const intl = useIntl();
   const { message } = App.useApp();
 
-  const columns: ProColumns<API.Request>[] = [
+  const columns: ProColumns<any>[] = [
     {
       title: intl.formatMessage({ id: 'request.list.requestNo' }),
       dataIndex: 'requestNo',
@@ -38,13 +32,19 @@ const RequestList: React.FC = () => {
       dataIndex: 'priority',
       width: 90,
       valueType: 'select',
-      valueEnum: {
-        LOW: { text: 'Low', status: 'Default' },
-        NORMAL: { text: 'Normal', status: 'Processing' },
-        HIGH: { text: 'High', status: 'Warning' },
-        URGENT: { text: 'Urgent', status: 'Error' },
+      valueEnum: Object.fromEntries(
+        requestPriorityCodes.map((code) => {
+          const definition = getRequestPriorityDefinition(code);
+          return [
+            code,
+            { text: formatStatusLabel(intl, definition), status: definition.tagSemantic },
+          ];
+        }),
+      ),
+      render: (_, record) => {
+        const definition = getRequestPriorityDefinition(record.priority);
+        return <Tag color={definition.color}>{formatStatusLabel(intl, definition)}</Tag>;
       },
-      render: (_, record) => <Tag color={priorityColorMap[record.priority]}>{record.priority}</Tag>,
     },
     {
       title: intl.formatMessage({ id: 'request.list.status' }),
@@ -71,36 +71,42 @@ const RequestList: React.FC = () => {
   ];
 
   return (
-    <ProTable
-      columns={columns}
-      actionRef={actionRef}
-      request={async (params) => {
-        try {
-          const result = await listRequests({
-            page: params.current,
-            size: params.pageSize,
-            status: params.status,
-            brandId: params.brandId,
-            keyword: params.keyword,
-          });
-          return {
-            data: result.records,
-            total: result.total,
-            success: true,
-          };
-        } catch (error: unknown) {
-          message.error(error instanceof Error ? error.message : 'Load failed');
-          return { data: [], total: 0, success: false };
-        }
-      }}
-      rowKey="id"
-      search={{ labelWidth: 'auto' }}
-      toolBarRender={() => [
-        <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => history.push('/request/create')}>
-          {intl.formatMessage({ id: 'common.create' })}
-        </Button>,
-      ]}
-    />
+    <>
+      <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+        {intl.formatMessage({ id: 'request.list.scrollHint' })}
+      </Typography.Text>
+      <ProTable
+        columns={columns}
+        actionRef={actionRef}
+        request={async (params) => {
+          try {
+            const result = await listRequests({
+              page: params.current,
+              size: params.pageSize,
+              status: params.status,
+              brandId: params.brandId,
+              keyword: params.keyword,
+            });
+            return {
+              data: result.records,
+              total: result.total,
+              success: true,
+            };
+          } catch (e: any) {
+            message.error(e?.message || intl.formatMessage({ id: 'common.loadFailed' }));
+            return { data: [], total: 0, success: false };
+          }
+        }}
+        rowKey="id"
+        scroll={{ x: 1100 }}
+        search={{ labelWidth: 'auto' }}
+        toolBarRender={() => [
+          <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => history.push('/request/create')}>
+            {intl.formatMessage({ id: 'common.create' })}
+          </Button>,
+        ]}
+      />
+    </>
   );
 };
 

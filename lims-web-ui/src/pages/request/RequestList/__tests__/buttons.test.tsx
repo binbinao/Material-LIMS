@@ -33,4 +33,10 @@ describe('RequestList buttons', () => {
     await waitFor(() => expect(screen.getAllByText('Sampling').length).toBeGreaterThan(0));
     expect(screen.queryByText('SAMPLING')).not.toBeInTheDocument();
   });
+
+  it('tells users the table scrolls horizontally on narrow screens', () => {
+    renderWithProviders(<RequestList />);
+
+    expect(screen.getByText(/Scroll the table horizontally/i)).toBeInTheDocument();
+  });
 });

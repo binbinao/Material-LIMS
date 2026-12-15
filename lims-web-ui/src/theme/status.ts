@@ -58,6 +58,29 @@ export const reportStatusCodes = Object.keys(reportStatusConfig) as ReportStatus
 
 const unknownStatus = defineStatus('common.status', 'textSecondary', 'Default');
 
+/** Request（委托单）优先级配置：文案 key、语义色 token 与 Tag 语义的唯一配置源。 */
+export const requestPriorityConfig = {
+  LOW: defineStatus('request.priority.LOW', 'textSecondary', 'Default'),
+  NORMAL: defineStatus('request.priority.NORMAL', 'secondary', 'Processing'),
+  HIGH: defineStatus('request.priority.HIGH', 'accent', 'Warning'),
+  URGENT: defineStatus('request.priority.URGENT', 'destructive', 'Error'),
+} as const;
+
+export type RequestPriorityCode = keyof typeof requestPriorityConfig;
+export const requestPriorityCodes = Object.keys(requestPriorityConfig) as RequestPriorityCode[];
+
+export function getRequestPriorityDefinition(priority: string | undefined): StatusDefinition {
+  return (priority && requestPriorityConfig[priority as RequestPriorityCode]) || unknownStatus;
+}
+
+/** 到期日期语义色；看板不再硬编码 antd 预设色名。 */
+export const dueDateColors = {
+  overdue: designTokens.color.destructive,
+  dueSoon: designTokens.color.accent,
+  upcoming: designTokens.color.secondary,
+  none: designTokens.color.textSecondary,
+} as const;
+
 export function getRequestStatusDefinition(status: string | undefined): StatusDefinition {
   return (status && requestStatusConfig[status as RequestStatusCode]) || unknownStatus;
 }

@@ -2,6 +2,7 @@ import React from 'react';
 import { Dropdown, Button } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import { useIntl } from '@umijs/max';
+import { designTokens } from '@/theme';
 
 /**
  * UserMenu — top-right Dropdown shown by the Umi layout's
@@ -25,7 +26,9 @@ export default function UserMenu({ initialState }: { initialState?: any }) {
                 <div style={{ fontWeight: 600 }}>
                   {user?.displayName || intl.formatMessage({ id: 'userMenu.unknown' })}
                 </div>
-                <div style={{ fontSize: 12, color: '#999' }}>{user?.roles || ''}</div>
+                <div style={{ fontSize: 12, color: designTokens.color.textSecondary }}>
+                  {user?.roles || ''}
+                </div>
               </div>
             ),
             disabled: true,

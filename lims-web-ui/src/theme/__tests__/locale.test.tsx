@@ -1,30 +1,21 @@
 import React from 'react';
-import { screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { Empty as AntEmpty } from 'antd';
-import { renderWithProviders } from '@/tests/helpers/render';
+import { AppThemeProvider } from '../AppThemeProvider';
 
-let mockLocale = 'en-US';
-
-jest.mock('@umijs/max', () => ({
-  useIntl: () => ({
-    locale: mockLocale,
-    formatMessage: ({ id, defaultMessage }: { id: string; defaultMessage?: string }) =>
-      defaultMessage ?? id,
-  }),
-}));
-
-describe('空状态文案随 locale 切换', () => {
-  it('中文环境下 antd 空状态默认文案为中文', () => {
-    mockLocale = 'zh-CN';
-    renderWithProviders(<AntEmpty image={AntEmpty.PRESENTED_IMAGE_SIMPLE} />);
-
-    expect(screen.getAllByText('暂无数据').length).toBeGreaterThan(0);
-  });
-
-  it('英文环境下 antd 空状态默认文案为英文', () => {
-    mockLocale = 'en-US';
-    renderWithProviders(<AntEmpty image={AntEmpty.PRESENTED_IMAGE_SIMPLE} />);
+/**
+ * antd locale 由 Umi 的 locale 插件在 rootContainer 内层注入；
+ * 共享测试 Provider 只负责 Design Token 与 App.useApp()，不再模拟 locale 注入。
+ */
+describe('antd locale 归属', () => {
+  it('AppThemeProvider 不注入 antd locale，空状态使用 antd 默认文案', () => {
+    render(
+      <AppThemeProvider>
+        <AntEmpty image={AntEmpty.PRESENTED_IMAGE_SIMPLE} />
+      </AppThemeProvider>,
+    );
 
     expect(screen.getAllByText('No data').length).toBeGreaterThan(0);
+    expect(screen.queryByText('暂无数据')).not.toBeInTheDocument();
   });
 });

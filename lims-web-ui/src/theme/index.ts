@@ -26,6 +26,10 @@ export const designTokens = {
     sm: 4,
     md: 6,
     lg: 8,
+    xl: 12,
+  },
+  shadow: {
+    card: '0 8px 24px rgba(0, 0, 0, 0.15)',
   },
   font: {
     family:
