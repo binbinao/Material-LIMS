@@ -1,6 +1,8 @@
 import React from 'react';
 import { Dropdown, Button } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
+import { useIntl } from '@umijs/max';
+import { designTokens } from '@/theme';
 
 /**
  * UserMenu — top-right Dropdown shown by the Umi layout's
@@ -11,6 +13,7 @@ import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
  * .umirc.ts.
  */
 export default function UserMenu({ initialState }: { initialState?: any }) {
+  const intl = useIntl();
   const user = initialState?.currentUser;
   return (
     <Dropdown
@@ -20,8 +23,12 @@ export default function UserMenu({ initialState }: { initialState?: any }) {
             key: 'name',
             label: (
               <div style={{ padding: '4px 0' }}>
-                <div style={{ fontWeight: 600 }}>{user?.displayName || 'Unknown'}</div>
-                <div style={{ fontSize: 12, color: '#999' }}>{user?.roles || ''}</div>
+                <div style={{ fontWeight: 600 }}>
+                  {user?.displayName || intl.formatMessage({ id: 'userMenu.unknown' })}
+                </div>
+                <div style={{ fontSize: 12, color: designTokens.color.textSecondary }}>
+                  {user?.roles || ''}
+                </div>
               </div>
             ),
             disabled: true,
@@ -30,7 +37,7 @@ export default function UserMenu({ initialState }: { initialState?: any }) {
           {
             key: 'logout',
             icon: <LogoutOutlined />,
-            label: 'Logout',
+            label: intl.formatMessage({ id: 'userMenu.logout' }),
             onClick: async () => {
               const { logout } = await import('../../utils/auth');
               logout();
@@ -40,7 +47,7 @@ export default function UserMenu({ initialState }: { initialState?: any }) {
       }}
     >
       <Button type="text" icon={<UserOutlined />}>
-        {user?.displayName || 'Guest'}
+        {user?.displayName || intl.formatMessage({ id: 'userMenu.guest' })}
       </Button>
     </Dropdown>
   );

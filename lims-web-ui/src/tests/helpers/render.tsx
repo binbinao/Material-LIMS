@@ -1,12 +1,7 @@
 import { render, type RenderOptions } from '@testing-library/react';
-import { App, ConfigProvider } from 'antd';
 import React from 'react';
+import { AppThemeProvider } from '@/theme/AppThemeProvider';
 
 export function renderWithProviders(ui: React.ReactElement, options?: RenderOptions) {
-  const Wrapper = ({ children }: { children: React.ReactNode }) => (
-    <ConfigProvider>
-      <App>{children}</App>
-    </ConfigProvider>
-  );
-  return render(ui, { wrapper: Wrapper, ...options });
+  return render(ui, { wrapper: AppThemeProvider, ...options });
 }

@@ -51,6 +51,13 @@ export default {
   'common.download': 'Download',
   'common.detail': 'Detail',
   'common.export': 'Export',
+  'common.loading': 'Loading...',
+  'common.loadFailed': 'Load failed',
+
+  // User menu
+  'userMenu.logout': 'Logout',
+  'userMenu.guest': 'Guest',
+  'userMenu.unknown': 'Unknown',
 
   // Equipment
   'equipment.name': 'Name',
@@ -111,6 +118,7 @@ export default {
   'workspace.noPendingTasks': 'No pending tasks',
   'workspace.view': 'View',
   'workspace.requestStatusSummary': 'Request Status Summary',
+  'workspace.noDataHint': 'No request data yet. Create a request to get started.',
 
   // Dashboard
   'dashboard.requestDashboard': 'Request Dashboard',
@@ -125,8 +133,23 @@ export default {
   'dashboard.avgCostPerRequest': 'Avg Cost per Request',
   'dashboard.costByBrand': 'Cost by Brand',
   'dashboard.costBreakdown': 'Cost Breakdown',
+  'dashboard.noDataHint': 'No statistics yet. Create or view requests to populate this dashboard.',
+  'dashboard.costNoDataHint': 'No cost data yet. View requests to see the cost breakdown.',
+  'dashboard.viewRequests': 'View Requests',
 
   // Request
+  'request.list.requestNo': 'Request No',
+  'request.list.brand': 'Brand',
+  'request.list.partNumber': 'Part Number',
+  'request.list.partName': 'Part Name',
+  'request.list.priority': 'Priority',
+  'request.list.status': 'Status',
+  'request.list.dueDate': 'Due Date',
+  'request.list.totalCost': 'Total Cost',
+  'request.list.created': 'Created',
+  'request.list.scrollHint': 'Scroll the table horizontally to view all columns on narrow screens.',
+  'kanban.scrollHint': 'Scroll horizontally to view all statuses',
+  'kanban.noRequests': 'No requests yet',
   'request.create.basicInfo': 'Basic Information',
   'request.create.partSupplier': 'Part & Supplier',
   'request.create.requestDetails': 'Request Details',
@@ -183,11 +206,16 @@ export default {
   'report.status.IN_REVIEW': 'In Review',
   'report.status.APPROVED': 'Approved',
   'report.status.REVISING': 'Revising',
+  'report.label.reportId': 'Report ID',
+  'report.label.requestId': 'Request ID',
   'report.label.version': 'Version',
   'report.label.author': 'Author',
-  'report.label.requestId': 'Request ID',
+  'report.label.status': 'Status',
   'report.label.submitted': 'Submitted',
   'report.label.approved': 'Approved',
+  'report.label.created': 'Created',
+  'report.label.download': 'Download',
+  'report.label.word': 'Word',
   'report.label.revisionNote': 'Revision Note',
   'report.edit.title': 'Edit Report',
   'report.edit.unavailable': 'SharePoint online edit is not configured in this environment.',
