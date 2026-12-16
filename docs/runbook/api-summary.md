@@ -1,7 +1,7 @@
 # API 接口速查表
 
 > 🤖 此文件由 `scripts/doc-updater.mjs` 自动生成
-> 📅 最后更新：2026-12-15
+> 📅 最后更新：2026-12-16
 > 📦 扫描目录：`lims-web/src/main/java/com/lims/web/controller/`
 
 ## 1. Admin
