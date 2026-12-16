@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code @PreAuthorize} gate, and {@code prodFilterChain} uses
  * {@code anyRequest().authenticated()} instead of denyAllByDefault.
  *
- * Six contracts the fix must satisfy (asserted at source level — a heavier
+ * Five contracts the fix must satisfy (asserted at source level — a heavier
  * Spring Security integration test would need a full {@code @WebMvcTest}
  * slice and the project's other beans; this catches the structural gap):
  *
@@ -27,11 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *     {@code @PreAuthorize}.
  *  4. {@code KnowledgeDocController} read endpoints carry an
  *     {@code @PreAuthorize}.
- *  5. {@code DashboardController.myTasks} derives {@code userId} from
- *     {@code SecurityUtils.getCurrentUserId()} — the current implementation
- *     reads it from a {@code @RequestParam}, which lets any logged-in
- *     user query dashboard stats for any other user.
- *  6. {@code SecurityConfig.prodFilterChain} ends with
+ *  5. {@code SecurityConfig.prodFilterChain} ends with
  *     {@code .anyRequest().denyAll()} instead of
  *     {@code .anyRequest().authenticated()}, so a missing controller-level
  *     gate does not silently grant access.
@@ -109,22 +105,8 @@ class PreAuthorizeAndDenyAllTest {
         }
     }
 
-    @Test
-    void dashboardMyTasksDerivesUserIdFromSecurityUtils() throws Exception {
-        String content = readSource(
-                "lims-web/src/main/java/com/lims/web/controller/DashboardController.java");
-        // The fix must:
-        //   - NOT take `userId` as a @RequestParam anywhere
-        //   - call SecurityUtils.getCurrentUserId() somewhere in the myTasks flow
-        boolean takesUserIdFromQuery = content.contains("@RequestParam String userId");
-        boolean callsGetCurrentUserId = content.contains("SecurityUtils.getCurrentUserId()");
-        assertTrue(!takesUserIdFromQuery && callsGetCurrentUserId,
-                "DashboardController must NOT take userId as a @RequestParam and " +
-                        "MUST call SecurityUtils.getCurrentUserId() (typically inside " +
-                        "myTasks). Today the old signature takes userId via " +
-                        "@RequestParam, so any logged-in user can fetch any other " +
-                        "user's dashboard stats.");
-    }
+    // DashboardController's caller-identity rule is covered behaviorally by
+    // DashboardControllerMyTasksTest through the HTTP seam.
 
     @Test
     void securityConfigProdFilterChainDeniesByDefault() throws Exception {

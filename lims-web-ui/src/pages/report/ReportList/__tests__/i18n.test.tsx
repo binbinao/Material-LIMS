@@ -2,7 +2,7 @@ import React from 'react';
 import { screen, waitFor } from '@testing-library/react';
 import enUS from '@/locales/en-US';
 import zhCN from '@/locales/zh-CN';
-import { getReports } from '@/services/requestService';
+import { listReports } from '@/services/commands/report';
 import { renderWithProviders } from '@/tests/helpers/render';
 import ReportList from '../index';
 
@@ -30,12 +30,9 @@ function columnHeaders() {
 describe('ReportList column headers locale switching', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (getReports as jest.Mock).mockResolvedValue({
-      code: 200,
-      data: {
-        records: [{ id: 'rep-001', requestId: 'req-001', status: 'DRAFT', versionNumber: 'V1.0' }],
-        total: 1,
-      },
+    (listReports as jest.Mock).mockResolvedValue({
+      records: [{ id: 'rep-001', requestId: 'req-001', status: 'DRAFT', versionNumber: 'V1.0' }],
+      total: 1,
     });
   });
 

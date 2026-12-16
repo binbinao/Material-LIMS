@@ -3,7 +3,8 @@ import { Card, Row, Col, Statistic, Typography, List, Button } from 'antd';
 import { useModel, history, useIntl } from '@umijs/max';
 import { useRequest } from 'ahooks';
 import { EmptyState, LoadingState } from '@/components/AsyncState';
-import { getMyDashboard, getMyPendingTasks } from '@/services/requestService';
+import { getMyDashboard } from '@/services/requestService';
+import { getMyPendingTasks, PendingRequestTask } from '@/services/commands/request';
 import { designTokens } from '@/theme';
 import { formatStatusLabel, getRequestStatusDefinition } from '@/theme/status';
 
@@ -29,7 +30,11 @@ const Workspace: React.FC = () => {
 
   const stats = dashboardData?.data;
   const requestStats = stats?.requestStats ?? {};
-  const pendingTasks = tasksData?.data ?? [];
+  // Typed commands return the unwrapped array; tolerate an R<T> envelope
+  // from legacy callers while the UI design migration settles.
+  const pendingTasks: PendingRequestTask[] = Array.isArray(tasksData)
+    ? tasksData
+    : ((tasksData as { data?: PendingRequestTask[] } | undefined)?.data ?? []);
   const hasDashboardStats = Boolean(
     stats && (Object.keys(requestStats).length > 0 || stats.pendingTasks > 0 || stats.overdue > 0),
   );
@@ -120,7 +125,7 @@ const Workspace: React.FC = () => {
               <List
                 dataSource={pendingTasks.slice(0, 5)}
                 locale={{ emptyText: intl.formatMessage({ id: 'workspace.noPendingTasks' }) }}
-                renderItem={(item: any) => (
+                renderItem={(item: PendingRequestTask) => (
                   <List.Item
                     actions={[<a key="go" onClick={() => history.push(`/request/${item.requestId}`)}>{intl.formatMessage({ id: 'workspace.view' })}</a>]}
                   >

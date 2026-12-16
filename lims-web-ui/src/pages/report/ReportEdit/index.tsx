@@ -1,12 +1,9 @@
 import React from 'react';
 import { PageContainer } from '@ant-design/pro-components';
-import { Card, Spin, Alert, Empty, App } from 'antd';
+import { Card, Spin, Empty, App } from 'antd';
 import { useParams, history, useIntl } from '@umijs/max';
 import { useRequest } from 'ahooks';
-import { getReportEditUrl, getReport } from '@/services/requestService';
-
-const isMockUrl = (url: string | null | undefined): boolean =>
-  !!url && url.startsWith('https://example.invalid/');
+import { getReportCapabilities, getReport } from '@/services/commands/report';
 
 const ReportEdit: React.FC = () => {
   const params = useParams<{ id: string }>();
@@ -14,10 +11,14 @@ const ReportEdit: React.FC = () => {
   const intl = useIntl();
 
   const { data: reportData } = useRequest(() => getReport(params.id));
-  const { data: editUrlData, loading } = useRequest(() => getReportEditUrl(params.id));
+  const { data: capabilityData, loading } = useRequest(
+    () => getReportCapabilities(params.id),
+  );
 
-  const report = reportData?.data;
-  const editUrl = editUrlData?.data;
+  const report = reportData;
+  const editUrl = capabilityData?.editCapability.enabled
+    ? capabilityData.editCapability.editUrl
+    : undefined;
 
   return (
     <PageContainer
@@ -33,21 +34,11 @@ const ReportEdit: React.FC = () => {
             image={Empty.PRESENTED_IMAGE_SIMPLE}
           />
         ) : (
-          <>
-            {isMockUrl(editUrl) && (
-              <Alert
-                style={{ marginBottom: 12 }}
-                type="info"
-                showIcon
-                message={intl.formatMessage({ id: 'report.edit.mockHint' })}
-              />
-            )}
-            <iframe
-              src={editUrl}
-              style={{ width: '100%', height: 'calc(100vh - 240px)', border: 'none' }}
-              title={intl.formatMessage({ id: 'report.edit.title' })}
-            />
-          </>
+          <iframe
+            src={editUrl}
+            style={{ width: '100%', height: 'calc(100vh - 240px)', border: 'none' }}
+            title={intl.formatMessage({ id: 'report.edit.title' })}
+          />
         )}
       </Card>
     </PageContainer>

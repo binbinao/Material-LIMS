@@ -5,7 +5,10 @@ import com.lims.common.annotation.AuditLog;
 import com.lims.common.result.R;
 import com.lims.common.security.SecurityUtils;
 import com.lims.model.entity.Report;
+import com.lims.model.vo.ReportCapabilityVO;
+import com.lims.service.ReportCapability;
 import com.lims.service.ReportService;
+import com.lims.service.publication.PublicationCapability;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -15,8 +18,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Tag(name = "Report Management", description = "报告管理")
 @RestController
@@ -39,6 +46,28 @@ public class ReportController {
     @PreAuthorize("isAuthenticated()")
     public R<Report> getById(@PathVariable String id) {
         return R.ok(reportService.getById(id));
+    }
+
+    /**
+     * One authoritative result for the Report detail page: allowed actions,
+     * the reason each other action is unavailable and the Publication edit
+     * entry. The existing endpoints stay unchanged for older clients.
+     */
+    @GetMapping("/{id}/capabilities")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get the actions available on a Report")
+    public R<ReportCapabilityVO> capabilities(@PathVariable String id) {
+        ReportCapability capability = reportService.getCapabilities(id, SecurityUtils.getCurrentUserId());
+        Set<String> allowedActions = capability.allowedActions().stream()
+                .map(Enum::name)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<String, String> reasons = capability.reasons().entrySet().stream()
+                .collect(LinkedHashMap::new,
+                        (map, entry) -> map.put(entry.getKey().name(), entry.getValue().name()),
+                        LinkedHashMap::putAll);
+        PublicationCapability edit = capability.editCapability();
+        return R.ok(new ReportCapabilityVO(allowedActions, reasons,
+                new ReportCapabilityVO.EditCapability(edit.enabled(), edit.editUrl())));
     }
 
     @GetMapping("/{id}/edit-url")
@@ -97,7 +126,7 @@ public class ReportController {
     @PostMapping("/{id}/approve")
     @Operation(summary = "Approve report")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
-    @AuditLog(module = "REPORT", action = "APPROVE")
+    // Evidence is written by the Report signed transition, not the generic aspect.
     public R<Void> approve(@PathVariable String id) {
         reportService.approveReport(id, SecurityUtils.getCurrentUserId());
         return R.ok();

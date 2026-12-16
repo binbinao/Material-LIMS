@@ -1,7 +1,7 @@
 # API 接口速查表
 
 > 🤖 此文件由 `scripts/doc-updater.mjs` 自动生成
-> 📅 最后更新：2026-07-24
+> 📅 最后更新：2026-12-16
 > 📦 扫描目录：`lims-web/src/main/java/com/lims/web/controller/`
 
 ## 1. Admin
@@ -207,6 +207,7 @@
 |------|------|------|
 | **GET** | `/api/v1/reports` | Get / |
 | **GET** | `/api/v1/reports/{id}` | Get /{id} |
+| **GET** | `/api/v1/reports/{id}/capabilities` | Get /{id}/capabilities |
 | **GET** | `/api/v1/reports/{id}/edit-url` | Get /{id}/edit-url |
 | **GET** | `/api/v1/reports/{id}/revisions` | Get /{id}/revisions |
 | **GET** | `/api/v1/reports/{id}/sample-word` | Get /{id}/sample-word |
@@ -295,4 +296,4 @@
 
 ---
 
-📊 **统计**: 19 个 Controller · 118 个端点
+📊 **统计**: 19 个 Controller · 119 个端点

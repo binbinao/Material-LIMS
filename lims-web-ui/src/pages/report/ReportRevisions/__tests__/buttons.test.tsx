@@ -1,16 +1,15 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getReportRevisions } from '@/services/requestService';
+import { listReportRevisions } from '@/services/commands/report';
 import { mockHistory } from '@/tests/setup';
 import { renderWithProviders } from '@/tests/helpers/render';
 import ReportRevisions from '../index';
 
 describe('ReportRevisions links', () => {
   beforeEach(() => {
-    (getReportRevisions as jest.Mock).mockResolvedValue({
-      code: 200,
-      data: [{ id: 'rep-001', versionNumber: 'V1.0', status: 'APPROVED' }],
-    });
+    (listReportRevisions as jest.Mock).mockResolvedValue([
+      { id: 'rep-001', versionNumber: 'V1.0', status: 'APPROVED' },
+    ]);
   });
 
   it('version link navigates to report detail', async () => {

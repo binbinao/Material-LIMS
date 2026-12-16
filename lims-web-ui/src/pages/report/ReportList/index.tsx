@@ -1,9 +1,8 @@
-import type { ProColumns } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
+import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
 import { Tag, Button, App } from 'antd';
 import { useRef } from 'react';
 import { history, useIntl } from '@umijs/max';
-import { getReports } from '@/services/requestService';
+import { listReports, getReportSampleWordUrl } from '@/services/commands/report';
 import {
   formatStatusLabel,
   getReportStatusDefinition,
@@ -11,7 +10,7 @@ import {
 } from '@/theme/status';
 
 const ReportList: React.FC = () => {
-  const actionRef = useRef<any>();
+  const actionRef = useRef<ActionType>();
   const intl = useIntl();
   const { message } = App.useApp();
 
@@ -59,7 +58,7 @@ const ReportList: React.FC = () => {
       width: 120,
       search: false,
       render: (_, record) => (
-        <a href={`/api/v1/reports/${record.id}/sample-word`} target="_blank" rel="noopener">
+        <a href={getReportSampleWordUrl(record.id)} target="_blank" rel="noopener">
           {intl.formatMessage({ id: 'report.label.word' })}
         </a>
       ),
@@ -72,16 +71,16 @@ const ReportList: React.FC = () => {
       actionRef={actionRef}
       request={async (params) => {
         try {
-          const result = await getReports({
+          const result = await listReports({
             page: params.current,
             size: params.pageSize,
             status: params.status,
             requestId: params.requestId,
           });
           return {
-            data: result?.data?.records ?? [],
-            total: result?.data?.total ?? 0,
-            success: result?.code === 200,
+            data: result.records,
+            total: result.total,
+            success: true,
           };
         } catch (e: any) {
           message.error(e?.message || intl.formatMessage({ id: 'common.loadFailed' }));

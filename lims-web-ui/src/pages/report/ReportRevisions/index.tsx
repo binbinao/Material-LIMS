@@ -2,15 +2,15 @@ import { PageContainer } from '@ant-design/pro-components';
 import { Card, Table, Tag } from 'antd';
 import { useParams, history, useIntl } from '@umijs/max';
 import { useRequest } from 'ahooks';
-import { getReportRevisions } from '@/services/requestService';
+import { listReportRevisions } from '@/services/commands/report';
 import dayjs from 'dayjs';
 
 const ReportRevisions: React.FC = () => {
   const params = useParams<{ id: string }>();
   const intl = useIntl();
 
-  const { data, loading } = useRequest(() => getReportRevisions(params.id));
-  const revisions = data?.data ?? [];
+  const { data, loading } = useRequest(() => listReportRevisions(params.id));
+  const revisions = data ?? [];
 
   const getStatusText = (s: string) =>
     intl.formatMessage({ id: `report.status.${s}`, defaultMessage: s });

@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getRequests } from '@/services/requestService';
+import { listRequests } from '@/services/commands/request';
 import { mockHistory } from '@/tests/setup';
 import { renderWithProviders } from '@/tests/helpers/render';
 import RequestKanban from '../index';
@@ -16,14 +16,11 @@ describe('RequestKanban', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (getRequests as jest.Mock).mockResolvedValue({ code: 200, data: { records: [], total: 0 } });
+    (listRequests as jest.Mock).mockResolvedValue({ records: [], total: 0 });
   });
 
   it('shows localized request status on both the column and its cards', async () => {
-    (getRequests as jest.Mock).mockResolvedValue({
-      code: 200,
-      data: { records: [request], total: 1 },
-    });
+    (listRequests as jest.Mock).mockResolvedValue({ records: [request], total: 1 });
 
     renderWithProviders(<RequestKanban />);
 
@@ -33,7 +30,7 @@ describe('RequestKanban', () => {
 
   it('supports focusing a kanban card with Tab and activating it with Enter', async () => {
     const user = userEvent.setup();
-    (getRequests as jest.Mock).mockResolvedValue({ code: 200, data: { records: [request], total: 1 } });
+    (listRequests as jest.Mock).mockResolvedValue({ records: [request], total: 1 });
     renderWithProviders(<RequestKanban />);
     const card = await screen.findByRole('button', { name: `${request.requestNo} - ${request.partName}` });
 
@@ -52,7 +49,7 @@ describe('RequestKanban', () => {
 
   it('activates a focused kanban card with Space', async () => {
     const user = userEvent.setup();
-    (getRequests as jest.Mock).mockResolvedValue({ code: 200, data: { records: [request], total: 1 } });
+    (listRequests as jest.Mock).mockResolvedValue({ records: [request], total: 1 });
     renderWithProviders(<RequestKanban />);
     const card = await screen.findByRole('button', { name: `${request.requestNo} - ${request.partName}` });
 
@@ -75,7 +72,7 @@ describe('RequestKanban', () => {
   });
 
   it('shows a loading indicator while requests are loading', () => {
-    (getRequests as jest.Mock).mockReturnValue(new Promise(() => {}));
+    (listRequests as jest.Mock).mockReturnValue(new Promise(() => {}));
 
     renderWithProviders(<RequestKanban />);
 

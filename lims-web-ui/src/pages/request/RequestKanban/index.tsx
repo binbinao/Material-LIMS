@@ -3,7 +3,7 @@ import { Card, Col, Row, Tag, Typography, Badge, Empty } from 'antd';
 import { useRequest } from 'ahooks';
 import { history, useIntl } from '@umijs/max';
 import { LoadingState } from '@/components/AsyncState';
-import { getRequests } from '@/services/requestService';
+import { listRequests } from '@/services/commands/request';
 import { designTokens } from '@/theme';
 import {
   dueDateColors,
@@ -27,9 +27,9 @@ const focusableCardStyle = `
 
 const RequestKanban: React.FC = () => {
   const intl = useIntl();
-  const { data, loading } = useRequest(() => getRequests({ page: 0, size: 200 }));
+  const { data, loading } = useRequest(() => listRequests({ page: 0, size: 200 }));
 
-  const requests = data?.data?.records ?? [];
+  const requests = data?.records ?? [];
   const scrollHint = intl.formatMessage({ id: 'kanban.scrollHint' });
 
   const getDueDateColor = (dueDate: string) => {

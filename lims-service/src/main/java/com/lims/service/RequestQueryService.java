@@ -8,6 +8,8 @@ import com.lims.dao.mapper.AnalysisTaskMapper;
 import com.lims.dao.mapper.RequestMapper;
 import com.lims.model.entity.AnalysisTask;
 import com.lims.model.entity.Request;
+import com.lims.service.security.DataPermissionScope;
+import com.lims.service.security.ScopedQueryService;
 import com.lims.workflow.WorkflowService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,8 +22,9 @@ import java.util.Map;
 /**
  * 委托查询服务——负责委托生命周期中的所有读操作（CQRS Query 端）。
  * <p>
- * 拆分动机：将查询逻辑从原 RequestService 中解耦，与写操作分离。
- * 查询服务天然读优化友好（如缓存、只读事务），与命令服务的强一致性需求不同。
+ * Read methods expose an overload that takes an explicit
+ * {@link DataPermissionScope}; the legacy signatures keep controller call
+ * sites and the HTTP contract unchanged and supply the current scope.
  *
  * @see RequestCommandService 委托写操作
  * @see AnalysisTaskService 任务管理
@@ -33,13 +36,20 @@ import java.util.Map;
 public class RequestQueryService {
 
     private final RequestMapper requestMapper;
+    @SuppressWarnings("unused")
     private final AnalysisTaskMapper analysisTaskMapper;
     private final WorkflowService workflowService;
+    private final ScopedQueryService scopedQueries;
 
     /**
      * 分页查询委托列表，支持按状态、品牌、关键词筛选
      */
     public Page<Request> listRequests(int page, int size, String status, String brandId, String keyword) {
+        return listRequests(DataPermissionScope.current(), page, size, status, brandId, keyword);
+    }
+
+    public Page<Request> listRequests(DataPermissionScope scope, int page, int size,
+                                      String status, String brandId, String keyword) {
         long current = page <= 0 ? 1 : page;
         Page<Request> pageParam = new Page<>(current, size);
         LambdaQueryWrapper<Request> wrapper = new LambdaQueryWrapper<>();
@@ -58,14 +68,18 @@ public class RequestQueryService {
         }
         wrapper.orderByDesc(Request::getCreatedAt);
 
-        return requestMapper.selectPage(pageParam, wrapper);
+        return scopedQueries.selectPage(scope, Request.class, wrapper, pageParam);
     }
 
     /**
      * 根据 ID 查询委托详情
      */
     public Request getRequest(String requestId) {
-        Request request = requestMapper.selectById(requestId);
+        return getRequest(DataPermissionScope.current(), requestId);
+    }
+
+    public Request getRequest(DataPermissionScope scope, String requestId) {
+        Request request = scopedQueries.selectById(scope, Request.class, requestId);
         if (request == null) {
             throw new BusinessException(ErrorCode.DATA_NOT_FOUND);
         }
@@ -74,11 +88,13 @@ public class RequestQueryService {
 
     /**
      * 获取委托的分析任务列表
-     * <p>
-     * 委托给 {@link AnalysisTaskService} 以保持任务查询的单一入口。
      */
     public List<AnalysisTask> getAnalysisTasks(String requestId) {
-        return analysisTaskMapper.selectList(
+        return getAnalysisTasks(DataPermissionScope.current(), requestId);
+    }
+
+    public List<AnalysisTask> getAnalysisTasks(DataPermissionScope scope, String requestId) {
+        return scopedQueries.selectList(scope, AnalysisTask.class,
                 new LambdaQueryWrapper<AnalysisTask>()
                         .eq(AnalysisTask::getRequestId, requestId)
                         .orderByAsc(AnalysisTask::getSortOrder));
@@ -95,6 +111,12 @@ public class RequestQueryService {
      * 获取用户的待办工作流任务列表
      */
     public List<Map<String, Object>> getMyPendingTasks(String userId) {
-        return workflowService.getPendingTasks(userId);
+        return getMyPendingTasks(DataPermissionScope.current(), userId);
+    }
+
+    public List<Map<String, Object>> getMyPendingTasks(DataPermissionScope scope, String userId) {
+        String scopedUserId = scope != null && !scope.privileged() && scope.userId() != null
+                ? scope.userId() : userId;
+        return workflowService.getPendingTasks(scopedUserId);
     }
 }

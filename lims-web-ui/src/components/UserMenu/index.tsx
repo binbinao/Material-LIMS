@@ -1,8 +1,10 @@
 import React from 'react';
-import { Dropdown, Button } from 'antd';
+import { Dropdown, Button, Modal } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import { useIntl } from '@umijs/max';
-import { designTokens } from '@/theme';
+// Relative import: .umirc.ts imports this component via esbuild,
+// which does not resolve the '@/' tsconfig alias at config-parse time.
+import { designTokens } from '../../theme';
 
 /**
  * UserMenu — top-right Dropdown shown by the Umi layout's
@@ -15,6 +17,20 @@ import { designTokens } from '@/theme';
 export default function UserMenu({ initialState }: { initialState?: any }) {
   const intl = useIntl();
   const user = initialState?.currentUser;
+
+  const confirmLogout = () => {
+    Modal.confirm({
+      title: '确认退出登录？',
+      okText: '退出',
+      cancelText: '取消',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        const { logout } = await import('../../utils/auth');
+        await logout();
+      },
+    });
+  };
+
   return (
     <Dropdown
       menu={{
@@ -38,10 +54,7 @@ export default function UserMenu({ initialState }: { initialState?: any }) {
             key: 'logout',
             icon: <LogoutOutlined />,
             label: intl.formatMessage({ id: 'userMenu.logout' }),
-            onClick: async () => {
-              const { logout } = await import('../../utils/auth');
-              logout();
-            },
+            onClick: confirmLogout,
           },
         ],
       }}
