@@ -1,5 +1,5 @@
 import React from 'react';
-import { Dropdown, Button } from 'antd';
+import { Dropdown, Button, Modal } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import { useIntl } from '@umijs/max';
 import { designTokens } from '@/theme';
@@ -15,6 +15,20 @@ import { designTokens } from '@/theme';
 export default function UserMenu({ initialState }: { initialState?: any }) {
   const intl = useIntl();
   const user = initialState?.currentUser;
+
+  const confirmLogout = () => {
+    Modal.confirm({
+      title: '确认退出登录？',
+      okText: '退出',
+      cancelText: '取消',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        const { logout } = await import('../../utils/auth');
+        await logout();
+      },
+    });
+  };
+
   return (
     <Dropdown
       menu={{
@@ -38,10 +52,7 @@ export default function UserMenu({ initialState }: { initialState?: any }) {
             key: 'logout',
             icon: <LogoutOutlined />,
             label: intl.formatMessage({ id: 'userMenu.logout' }),
-            onClick: async () => {
-              const { logout } = await import('../../utils/auth');
-              logout();
-            },
+            onClick: confirmLogout,
           },
         ],
       }}
