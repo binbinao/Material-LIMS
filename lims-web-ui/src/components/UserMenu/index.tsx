@@ -2,7 +2,9 @@ import React from 'react';
 import { Dropdown, Button, Modal } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import { useIntl } from '@umijs/max';
-import { designTokens } from '@/theme';
+// Relative import: .umirc.ts imports this component via esbuild,
+// which does not resolve the '@/' tsconfig alias at config-parse time.
+import { designTokens } from '../../theme';
 
 /**
  * UserMenu — top-right Dropdown shown by the Umi layout's
